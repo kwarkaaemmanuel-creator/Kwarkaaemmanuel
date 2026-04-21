@@ -1,0 +1,125 @@
+import { Router, type IRouter } from "express";
+import {
+  db,
+  eventsTable,
+  tasksTable,
+  transactionsTable,
+  inboxMessagesTable,
+} from "@workspace/db";
+import { and, asc, desc, eq, gte, lt, ne } from "drizzle-orm";
+import { GetDashboardSummaryResponse } from "@workspace/api-zod";
+import { generateText } from "../lib/anthropic";
+import { ASSISTANT_SYSTEM, buildAssistantContext } from "../lib/context";
+
+const router: IRouter = Router();
+
+router.get("/dashboard/summary", async (_req, res): Promise<void> => {
+  const now = new Date();
+  const startOfDay = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate(),
+  );
+  const endOfDay = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate() + 1,
+  );
+  const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+
+  const [allEvents, allTasks, monthTxns, allRecentTxns, unreadMsgs, nextEvents] =
+    await Promise.all([
+      db
+        .select()
+        .from(eventsTable)
+        .where(gte(eventsTable.startsAt, now)),
+      db.select().from(tasksTable),
+      db
+        .select()
+        .from(transactionsTable)
+        .where(gte(transactionsTable.occurredAt, startOfMonth)),
+      db
+        .select()
+        .from(transactionsTable)
+        .orderBy(desc(transactionsTable.occurredAt))
+        .limit(5),
+      db
+        .select()
+        .from(inboxMessagesTable)
+        .where(ne(inboxMessagesTable.status, "replied")),
+      db
+        .select()
+        .from(eventsTable)
+        .where(gte(eventsTable.startsAt, now))
+        .orderBy(asc(eventsTable.startsAt))
+        .limit(1),
+    ]);
+
+  const tasksDueToday = allTasks.filter(
+    (t) =>
+      !t.completed &&
+      t.dueAt &&
+      t.dueAt >= startOfDay &&
+      t.dueAt < endOfDay,
+  ).length;
+  const tasksOverdue = allTasks.filter(
+    (t) => !t.completed && t.dueAt && t.dueAt < startOfDay,
+  ).length;
+  const openTasks = allTasks.filter((t) => !t.completed).length;
+
+  let monthIncome = 0;
+  let monthExpenses = 0;
+  const categoryMap = new Map<string, number>();
+  for (const t of monthTxns) {
+    if (t.kind === "income") monthIncome += t.amount;
+    else {
+      monthExpenses += t.amount;
+      const cat = t.category ?? "Other";
+      categoryMap.set(cat, (categoryMap.get(cat) ?? 0) + t.amount);
+    }
+  }
+  const topCategories = Array.from(categoryMap.entries())
+    .map(([category, amount]) => ({ category, amount }))
+    .sort((a, b) => b.amount - a.amount)
+    .slice(0, 5);
+
+  const summary = {
+    upcomingEvents: allEvents.length,
+    tasksDueToday,
+    tasksOverdue,
+    openTasks,
+    unreadMessages: unreadMsgs.length,
+    monthIncome,
+    monthExpenses,
+    monthNet: monthIncome - monthExpenses,
+    topCategories,
+    recentTransactions: allRecentTxns,
+    nextEvent: nextEvents[0] ?? null,
+  };
+
+  res.json(GetDashboardSummaryResponse.parse(summary));
+});
+
+router.get("/dashboard/briefing", async (req, res): Promise<void> => {
+  const ctx = await buildAssistantContext();
+  let briefing = "";
+  try {
+    briefing = await generateText({
+      system: `${ASSISTANT_SYSTEM}\n\nWrite a short, warm daily briefing for the user (2-4 short paragraphs, no headers, no bullet points). Highlight the most important things in their day: what's next on the schedule, the most pressing tasks, anything notable about money this month, and any unread messages worth replying to. Sound human and grounded — not corporate. Reference specific items by name. If there's barely any data, acknowledge it gracefully and suggest something useful they could add.\n\nDATA:\n${ctx}`,
+      messages: [{ role: "user", content: "Give me my briefing for today." }],
+      maxTokens: 600,
+    });
+  } catch (err) {
+    req.log.error({ err }, "Briefing error");
+    briefing =
+      "Good to see you. I couldn't reach my reasoning service to put together your briefing — try refreshing in a moment.";
+  }
+  res.json({ briefing });
+});
+
+// Suppress unused imports
+void and;
+void lt;
+void eq;
+
+export default router;

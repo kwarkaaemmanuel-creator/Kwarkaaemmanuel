@@ -1,22 +1,26 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: AI Personal Assistant API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
-    description: Health operations
+  - name: assistant
+  - name: events
+  - name: tasks
+  - name: transactions
+  - name: messages
+  - name: preferences
+  - name: dashboard
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,13 +28,456 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /assistant/chat:
+    get:
+      operationId: listChatMessages
+      tags: [assistant]
+      summary: List chat history with the AI assistant
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ChatMessage" }
+    post:
+      operationId: sendChatMessage
+      tags: [assistant]
+      summary: Send a message to the AI assistant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ChatMessageInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [user, assistant]
+                properties:
+                  user: { $ref: "#/components/schemas/ChatMessage" }
+                  assistant: { $ref: "#/components/schemas/ChatMessage" }
+    delete:
+      operationId: clearChat
+      tags: [assistant]
+      summary: Clear chat history
+      responses:
+        "204": { description: Cleared }
+
+  /events:
+    get:
+      operationId: listEvents
+      tags: [events]
+      summary: List schedule events
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Event" }
+    post:
+      operationId: createEvent
+      tags: [events]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EventInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Event" }
+  /events/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: integer }
+    patch:
+      operationId: updateEvent
+      tags: [events]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EventInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Event" }
+    delete:
+      operationId: deleteEvent
+      tags: [events]
+      responses:
+        "204": { description: Deleted }
+
+  /tasks:
+    get:
+      operationId: listTasks
+      tags: [tasks]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Task" }
+    post:
+      operationId: createTask
+      tags: [tasks]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TaskInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Task" }
+  /tasks/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: integer }
+    patch:
+      operationId: updateTask
+      tags: [tasks]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TaskInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Task" }
+    delete:
+      operationId: deleteTask
+      tags: [tasks]
+      responses:
+        "204": { description: Deleted }
+
+  /transactions:
+    get:
+      operationId: listTransactions
+      tags: [transactions]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Transaction" }
+    post:
+      operationId: createTransaction
+      tags: [transactions]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TransactionInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Transaction" }
+  /transactions/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: integer }
+    delete:
+      operationId: deleteTransaction
+      tags: [transactions]
+      responses:
+        "204": { description: Deleted }
+
+  /messages:
+    get:
+      operationId: listMessages
+      tags: [messages]
+      summary: List incoming chat-style messages (WhatsApp-like inbox)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/InboxMessage" }
+  /messages/{id}/suggest-reply:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: integer }
+    post:
+      operationId: suggestReply
+      tags: [messages]
+      summary: Generate an AI-suggested reply for an inbox message
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InboxMessage" }
+  /messages/{id}/send-reply:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: integer }
+    post:
+      operationId: sendReply
+      tags: [messages]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReplyInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InboxMessage" }
+
+  /preferences:
+    get:
+      operationId: getPreferences
+      tags: [preferences]
+      summary: Get learned preferences and habits
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Preference" }
+    post:
+      operationId: addPreference
+      tags: [preferences]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PreferenceInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Preference" }
+  /preferences/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: integer }
+    delete:
+      operationId: deletePreference
+      tags: [preferences]
+      responses:
+        "204": { description: Deleted }
+
+  /dashboard/summary:
+    get:
+      operationId: getDashboardSummary
+      tags: [dashboard]
+      summary: Get a holistic summary of today's life
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DashboardSummary" }
+  /dashboard/briefing:
+    get:
+      operationId: getDailyBriefing
+      tags: [dashboard]
+      summary: AI-generated narrative briefing for today
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [briefing]
+                properties:
+                  briefing: { type: string }
+
 components:
   schemas:
     HealthStatus:
       type: object
+      required: [status]
       properties:
-        status:
-          type: string
-      required:
-        - status
+        status: { type: string }
 
+    ChatMessageInput:
+      type: object
+      required: [content]
+      properties:
+        content: { type: string }
+
+    ReplyInput:
+      type: object
+      required: [reply]
+      properties:
+        reply: { type: string }
+
+    PreferenceInput:
+      type: object
+      required: [content]
+      properties:
+        content: { type: string }
+        category: { type: string, nullable: true }
+
+    ChatMessage:
+      type: object
+      required: [id, role, content, createdAt]
+      properties:
+        id: { type: integer }
+        role: { type: string, enum: [user, assistant] }
+        content: { type: string }
+        createdAt: { type: string, format: date-time }
+
+    EventInput:
+      type: object
+      required: [title, startsAt]
+      properties:
+        title: { type: string }
+        notes: { type: string, nullable: true }
+        location: { type: string, nullable: true }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time, nullable: true }
+    Event:
+      allOf:
+        - $ref: "#/components/schemas/EventInput"
+        - type: object
+          required: [id, createdAt]
+          properties:
+            id: { type: integer }
+            createdAt: { type: string, format: date-time }
+
+    TaskInput:
+      type: object
+      required: [title]
+      properties:
+        title: { type: string }
+        notes: { type: string, nullable: true }
+        priority: { type: string, enum: [low, medium, high] }
+        dueAt: { type: string, format: date-time, nullable: true }
+        completed: { type: boolean }
+    Task:
+      allOf:
+        - $ref: "#/components/schemas/TaskInput"
+        - type: object
+          required: [id, createdAt]
+          properties:
+            id: { type: integer }
+            createdAt: { type: string, format: date-time }
+
+    TransactionInput:
+      type: object
+      required: [description, amount, kind, occurredAt]
+      properties:
+        description: { type: string }
+        category: { type: string, nullable: true }
+        amount:
+          type: number
+          description: Positive number; sign comes from kind
+        kind: { type: string, enum: [income, expense] }
+        occurredAt: { type: string, format: date-time }
+    Transaction:
+      allOf:
+        - $ref: "#/components/schemas/TransactionInput"
+        - type: object
+          required: [id, createdAt]
+          properties:
+            id: { type: integer }
+            createdAt: { type: string, format: date-time }
+
+    InboxMessage:
+      type: object
+      required: [id, sender, channel, content, receivedAt, status]
+      properties:
+        id: { type: integer }
+        sender: { type: string }
+        avatarColor: { type: string, nullable: true }
+        channel: { type: string, enum: [whatsapp, sms, email] }
+        content: { type: string }
+        receivedAt: { type: string, format: date-time }
+        suggestedReply: { type: string, nullable: true }
+        status: { type: string, enum: [new, suggested, replied] }
+        repliedAt: { type: string, format: date-time, nullable: true }
+
+    Preference:
+      type: object
+      required: [id, content, createdAt]
+      properties:
+        id: { type: integer }
+        content: { type: string }
+        category: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+
+    DashboardSummary:
+      type: object
+      required:
+        - upcomingEvents
+        - tasksDueToday
+        - tasksOverdue
+        - openTasks
+        - unreadMessages
+        - monthIncome
+        - monthExpenses
+        - monthNet
+        - topCategories
+        - recentTransactions
+        - nextEvent
+      properties:
+        upcomingEvents: { type: integer }
+        tasksDueToday: { type: integer }
+        tasksOverdue: { type: integer }
+        openTasks: { type: integer }
+        unreadMessages: { type: integer }
+        monthIncome: { type: number }
+        monthExpenses: { type: number }
+        monthNet: { type: number }
+        topCategories:
+          type: array
+          items:
+            type: object
+            required: [category, amount]
+            properties:
+              category: { type: string }
+              amount: { type: number }
+        recentTransactions:
+          type: array
+          items: { $ref: "#/components/schemas/Transaction" }
+        nextEvent:
+          allOf:
+            - $ref: "#/components/schemas/Event"
+          nullable: true

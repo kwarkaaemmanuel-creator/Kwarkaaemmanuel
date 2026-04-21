@@ -1,27 +1,15 @@
-# Workspace
+# Atlas — AI Personal Assistant
 
-## Overview
+Atlas is a calm, intelligent personal assistant that manages your schedule, money, tasks, and conversations. It learns your habits over time and drafts replies to your incoming messages.
 
-pnpm workspace monorepo using TypeScript. Each package manages its own dependencies.
+## Architecture
+- **Frontend**: `artifacts/assistant` — React + Vite, wouter routing, TanStack Query, shadcn/ui, served at `/`.
+- **API**: `artifacts/api-server` — Express + Pino, Drizzle ORM over Postgres, served at `/api`.
+- **Spec**: `lib/api-spec/openapi.yaml` drives generated React Query hooks and Zod validators.
+- **DB schema**: `lib/db/src/schema/index.ts` — chat_messages, events, tasks, transactions, inbox_messages, preferences.
+- **AI**: Anthropic via Replit AI Integrations (`claude-haiku-4-5`). System prompt + injected user-data context lives in `artifacts/api-server/src/lib/context.ts`.
 
-## Stack
-
-- **Monorepo tool**: pnpm workspaces
-- **Node.js version**: 24
-- **Package manager**: pnpm
-- **TypeScript version**: 5.9
-- **API framework**: Express 5
-- **Database**: PostgreSQL + Drizzle ORM
-- **Validation**: Zod (`zod/v4`), `drizzle-zod`
-- **API codegen**: Orval (from OpenAPI spec)
-- **Build**: esbuild (CJS bundle)
-
-## Key Commands
-
-- `pnpm run typecheck` — full typecheck across all packages
-- `pnpm run build` — typecheck + build all packages
-- `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from OpenAPI spec
-- `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
-- `pnpm --filter @workspace/api-server run dev` — run API server locally
-
-See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details.
+## Notable behaviors
+- Chat replies that include `REMEMBER: <text>` lines are auto-extracted into the preferences table and hidden from the user-visible reply.
+- Inbox messages are seeded conversation samples; "Send" marks them replied locally (real WhatsApp send/receive needs a paid third-party API).
+- The dashboard summary loads instantly; the AI-generated daily briefing streams in afterward without blocking the page.
