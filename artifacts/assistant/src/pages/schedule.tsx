@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   useListEvents,
   useCreateEvent,
@@ -28,27 +28,51 @@ function dateLabel(d: Date) {
   return format(d, "EEEE, MMM d");
 }
 
+function extractError(err: unknown): string | null {
+  if (!err) return null;
+  if (typeof err === "object") {
+    const e = err as {
+      data?: { error?: string };
+      response?: { data?: { error?: string } };
+      message?: string;
+    };
+    return e.data?.error ?? e.response?.data?.error ?? e.message ?? null;
+  }
+  return null;
+}
+
+const EMPTY_FORM = { title: "", location: "", notes: "", startsAt: "" };
+
 export default function Schedule() {
   const qc = useQueryClient();
   const { data, isLoading, error } = useListEvents();
   const createEvent = useCreateEvent({
     mutation: {
-      onSuccess: () => qc.invalidateQueries({ queryKey: getListEventsQueryKey() }),
+      onSuccess: () =>
+        qc.invalidateQueries({ queryKey: getListEventsQueryKey() }),
     },
   });
   const deleteEvent = useDeleteEvent({
     mutation: {
-      onSuccess: () => qc.invalidateQueries({ queryKey: getListEventsQueryKey() }),
+      onSuccess: () =>
+        qc.invalidateQueries({ queryKey: getListEventsQueryKey() }),
     },
   });
 
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({
-    title: "",
-    location: "",
-    notes: "",
-    startsAt: "",
-  });
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [titleError, setTitleError] = useState<string | null>(null);
+  const [startsAtError, setStartsAtError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) {
+      setForm(EMPTY_FORM);
+      setTitleError(null);
+      setStartsAtError(null);
+      setSubmitError(null);
+    }
+  }, [open]);
 
   if (isLoading) return <FullPageLoader />;
   if (error) return <ErrorState error={error as Error} />;
@@ -60,6 +84,53 @@ export default function Schedule() {
     const arr = grouped.get(key) ?? [];
     arr.push(e);
     grouped.set(key, arr);
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setSubmitError(null);
+
+    const title = form.title.trim();
+    let hasFieldError = false;
+    if (title.length === 0) {
+      setTitleError("Please enter a title.");
+      hasFieldError = true;
+    } else {
+      setTitleError(null);
+    }
+
+    let startsAtIso: string | null = null;
+    if (form.startsAt.trim().length === 0) {
+      setStartsAtError("Please pick a date and time.");
+      hasFieldError = true;
+    } else {
+      const parsed = new Date(form.startsAt);
+      if (Number.isNaN(parsed.getTime())) {
+        setStartsAtError("That date doesn't look right.");
+        hasFieldError = true;
+      } else {
+        setStartsAtError(null);
+        startsAtIso = parsed.toISOString();
+      }
+    }
+
+    if (hasFieldError || startsAtIso === null) return;
+
+    try {
+      await createEvent.mutateAsync({
+        data: {
+          title,
+          startsAt: startsAtIso,
+          location: form.location.trim() ? form.location.trim() : null,
+          notes: form.notes.trim() ? form.notes.trim() : null,
+        },
+      });
+      setOpen(false);
+    } catch (err) {
+      setSubmitError(
+        extractError(err) ?? "Could not save event. Please try again.",
+      );
+    }
   }
 
   return (
@@ -83,64 +154,76 @@ export default function Schedule() {
               <DialogHeader>
                 <DialogTitle>New event</DialogTitle>
               </DialogHeader>
-              <div className="space-y-4">
-                <div>
-                  <Label>Title</Label>
-                  <Input
-                    value={form.title}
-                    onChange={(e) =>
-                      setForm({ ...form, title: e.target.value })
-                    }
-                  />
+              <form onSubmit={handleSubmit} noValidate>
+                <div className="space-y-4">
+                  <div>
+                    <Label htmlFor="event-title">Title</Label>
+                    <Input
+                      id="event-title"
+                      value={form.title}
+                      onChange={(e) =>
+                        setForm({ ...form, title: e.target.value })
+                      }
+                      aria-invalid={titleError ? true : undefined}
+                    />
+                    {titleError && (
+                      <p className="text-sm text-destructive mt-1">
+                        {titleError}
+                      </p>
+                    )}
+                  </div>
+                  <div>
+                    <Label htmlFor="event-when">When</Label>
+                    <Input
+                      id="event-when"
+                      type="datetime-local"
+                      value={form.startsAt}
+                      onChange={(e) =>
+                        setForm({ ...form, startsAt: e.target.value })
+                      }
+                      aria-invalid={startsAtError ? true : undefined}
+                    />
+                    {startsAtError && (
+                      <p className="text-sm text-destructive mt-1">
+                        {startsAtError}
+                      </p>
+                    )}
+                  </div>
+                  <div>
+                    <Label htmlFor="event-location">Location</Label>
+                    <Input
+                      id="event-location"
+                      value={form.location}
+                      onChange={(e) =>
+                        setForm({ ...form, location: e.target.value })
+                      }
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="event-notes">Notes</Label>
+                    <Textarea
+                      id="event-notes"
+                      value={form.notes}
+                      onChange={(e) =>
+                        setForm({ ...form, notes: e.target.value })
+                      }
+                    />
+                  </div>
+                  {submitError && (
+                    <p
+                      className="text-sm text-destructive"
+                      role="alert"
+                    >
+                      {submitError}
+                    </p>
+                  )}
                 </div>
-                <div>
-                  <Label>When</Label>
-                  <Input
-                    type="datetime-local"
-                    value={form.startsAt}
-                    onChange={(e) =>
-                      setForm({ ...form, startsAt: e.target.value })
-                    }
-                  />
-                </div>
-                <div>
-                  <Label>Location</Label>
-                  <Input
-                    value={form.location}
-                    onChange={(e) =>
-                      setForm({ ...form, location: e.target.value })
-                    }
-                  />
-                </div>
-                <div>
-                  <Label>Notes</Label>
-                  <Textarea
-                    value={form.notes}
-                    onChange={(e) =>
-                      setForm({ ...form, notes: e.target.value })
-                    }
-                  />
-                </div>
-              </div>
-              <DialogFooter>
-                <Button
-                  onClick={async () => {
-                    if (!form.title || !form.startsAt) return;
-                    await createEvent.mutateAsync({
-                      data: {
-                        title: form.title,
-                        startsAt: new Date(form.startsAt).toISOString(),
-                        location: form.location || null,
-                        notes: form.notes || null,
-                      },
-                    });
-                    setForm({ title: "", location: "", notes: "", startsAt: "" });
-                    setOpen(false);
-                  }}
-                >
-                  Save
-                </Button>
-              </DialogFooter>
+                <DialogFooter className="mt-6">
+                  <Button type="submit" disabled={createEvent.isPending}>
+                    {createEvent.isPending ? "Saving…" : "Save"}
+                  </Button>
+                </DialogFooter>
+              </form>
             </DialogContent>
           </Dialog>
         </div>
@@ -185,9 +268,7 @@ export default function Schedule() {
                       <Button
                         variant="ghost"
                         size="icon"
-                        onClick={() =>
-                          deleteEvent.mutate({ id: e.id })
-                        }
+                        onClick={() => deleteEvent.mutate({ id: e.id })}
                         className="text-muted-foreground hover:text-destructive"
                       >
                         <Trash2 className="h-4 w-4" />
