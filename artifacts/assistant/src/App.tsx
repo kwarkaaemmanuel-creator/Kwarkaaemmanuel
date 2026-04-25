@@ -6,6 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { Layout } from "@/components/layout";
 import NotFound from "@/pages/not-found";
 import LoginPage from "@/pages/login";
+import type { AuthUser } from "@workspace/api-client-react";
 
 import Dashboard from "@/pages/dashboard";
 import Chat from "@/pages/chat";
@@ -29,37 +30,55 @@ const queryClient = new QueryClient({
 
 function Router() {
   return (
-    <Layout>
-      <Switch>
-        <Route path="/" component={Dashboard} />
-        <Route path="/chat" component={Chat} />
-        <Route path="/schedule" component={Schedule} />
-        <Route path="/tasks" component={Tasks} />
-        <Route path="/money" component={Money} />
-        <Route path="/stocks" component={Stocks} />
-        <Route path="/inbox" component={Inbox} />
-        <Route path="/preferences" component={Preferences} />
-        <Route component={NotFound} />
-      </Switch>
-    </Layout>
+    <Switch>
+      <Route path="/" component={Dashboard} />
+      <Route path="/chat" component={Chat} />
+      <Route path="/schedule" component={Schedule} />
+      <Route path="/tasks" component={Tasks} />
+      <Route path="/money" component={Money} />
+      <Route path="/stocks" component={Stocks} />
+      <Route path="/inbox" component={Inbox} />
+      <Route path="/preferences" component={Preferences} />
+      <Route component={NotFound} />
+    </Switch>
   );
 }
 
-type AuthState = "checking" | "authenticated" | "unauthenticated";
+type AuthState =
+  | { kind: "checking" }
+  | { kind: "authenticated"; user: AuthUser }
+  | { kind: "unauthenticated" };
 
 function App() {
-  const [authState, setAuthState] = useState<AuthState>("checking");
+  const [authState, setAuthState] = useState<AuthState>({ kind: "checking" });
 
   useEffect(() => {
     fetch("/api/auth/status", { credentials: "include" })
       .then((res) => res.json())
       .then((data) => {
-        setAuthState(data.authenticated ? "authenticated" : "unauthenticated");
+        if (data?.authenticated && data?.user) {
+          setAuthState({ kind: "authenticated", user: data.user as AuthUser });
+        } else {
+          setAuthState({ kind: "unauthenticated" });
+        }
       })
-      .catch(() => setAuthState("unauthenticated"));
+      .catch(() => setAuthState({ kind: "unauthenticated" }));
   }, []);
 
-  if (authState === "checking") {
+  async function handleLogout() {
+    try {
+      await fetch("/api/auth/logout", {
+        method: "POST",
+        credentials: "include",
+      });
+    } catch {
+      // ignore — we'll reset client state anyway
+    }
+    queryClient.clear();
+    setAuthState({ kind: "unauthenticated" });
+  }
+
+  if (authState.kind === "checking") {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
         <div className="text-muted-foreground text-sm">Loading…</div>
@@ -67,10 +86,14 @@ function App() {
     );
   }
 
-  if (authState === "unauthenticated") {
+  if (authState.kind === "unauthenticated") {
     return (
       <>
-        <LoginPage onLoginSuccess={() => setAuthState("authenticated")} />
+        <LoginPage
+          onLoginSuccess={(user) =>
+            setAuthState({ kind: "authenticated", user })
+          }
+        />
         <Toaster />
       </>
     );
@@ -80,7 +103,9 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-          <Router />
+          <Layout user={authState.user} onLogout={handleLogout}>
+            <Router />
+          </Layout>
         </WouterRouter>
         <Toaster />
       </TooltipProvider>

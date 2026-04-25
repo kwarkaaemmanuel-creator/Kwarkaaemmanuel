@@ -6,6 +6,9 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export type LoginBody = {
+export interface LoginInput {
+  /** @maxLength 254 */
+  email: string;
+  /** @maxLength 200 */
   password: string;
-};
+}

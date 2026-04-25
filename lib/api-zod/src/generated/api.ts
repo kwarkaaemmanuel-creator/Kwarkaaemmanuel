@@ -12,17 +12,52 @@ import * as zod from "zod";
  */
 export const GetAuthStatusResponse = zod.object({
   authenticated: zod.boolean(),
+  user: zod
+    .object({
+      id: zod.number(),
+      email: zod.string(),
+      displayName: zod.string().nullish(),
+    })
+    .nullish(),
 });
 
 /**
- * @summary Start a session by providing the app password
+ * @summary Sign in with email and password
  */
+export const loginBodyEmailMax = 254;
+
+export const loginBodyPasswordMax = 200;
+
 export const LoginBody = zod.object({
-  password: zod.string(),
+  email: zod.string().max(loginBodyEmailMax),
+  password: zod.string().max(loginBodyPasswordMax),
 });
 
 export const LoginResponse = zod.object({
   authenticated: zod.boolean(),
+  user: zod
+    .object({
+      id: zod.number(),
+      email: zod.string(),
+      displayName: zod.string().nullish(),
+    })
+    .nullish(),
+});
+
+/**
+ * @summary Create a new account and start a session
+ */
+export const signupBodyEmailMax = 254;
+
+export const signupBodyPasswordMin = 8;
+export const signupBodyPasswordMax = 200;
+
+export const signupBodyDisplayNameMax = 80;
+
+export const SignupBody = zod.object({
+  email: zod.string().max(signupBodyEmailMax),
+  password: zod.string().min(signupBodyPasswordMin).max(signupBodyPasswordMax),
+  displayName: zod.string().max(signupBodyDisplayNameMax).nullish(),
 });
 
 /**
@@ -30,6 +65,13 @@ export const LoginResponse = zod.object({
  */
 export const LogoutResponse = zod.object({
   authenticated: zod.boolean(),
+  user: zod
+    .object({
+      id: zod.number(),
+      email: zod.string(),
+      displayName: zod.string().nullish(),
+    })
+    .nullish(),
 });
 
 /**

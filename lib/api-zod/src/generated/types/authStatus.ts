@@ -5,7 +5,9 @@
  * AI Personal Assistant API
  * OpenAPI spec version: 0.1.0
  */
+import type { AuthUser } from "./authUser";
 
-export type GetAuthStatus200 = {
+export interface AuthStatus {
   authenticated: boolean;
-};
+  user?: AuthUser | null;
+}

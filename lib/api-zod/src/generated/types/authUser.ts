@@ -6,6 +6,8 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export type Logout200 = {
-  authenticated: boolean;
-};
+export interface AuthUser {
+  id: number;
+  email: string;
+  displayName?: string | null;
+}

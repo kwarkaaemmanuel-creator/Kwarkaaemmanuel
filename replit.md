@@ -6,7 +6,7 @@ Atlas is a calm, intelligent personal assistant that manages your schedule, mone
 - **Frontend**: `artifacts/assistant` — React + Vite, wouter routing, TanStack Query, shadcn/ui, served at `/`.
 - **API**: `artifacts/api-server` — Express + Pino, Drizzle ORM over Postgres, served at `/api`.
 - **Spec**: `lib/api-spec/openapi.yaml` drives generated React Query hooks and Zod validators.
-- **DB schema**: `lib/db/src/schema/index.ts` — chat_messages, events, tasks, transactions, inbox_messages, preferences, watchlist (unique index on ticker).
+- **DB schema**: `lib/db/src/schema/index.ts` — users, chat_messages, events, tasks, transactions, inbox_messages, preferences, watchlist (FK to users, unique index on (user_id, ticker)).
 - **AI**: Anthropic via Replit AI Integrations (`claude-haiku-4-5`). System prompt + injected user-data context lives in `artifacts/api-server/src/lib/context.ts`.
 
 ## Required Environment Secrets
@@ -14,17 +14,18 @@ All secrets are managed via Replit Secrets (never stored in source code):
 
 | Secret | Purpose |
 |---|---|
-| `APP_PASSWORD` | Password entered on the login screen to access Atlas |
+| `APP_PASSWORD` | One-time bootstrap password. On first migration, if no users exist, the default owner account (`owner@atlas.local`) is seeded with this password. After multi-user support shipped, ongoing logins use per-user email/password. |
 | `SESSION_SECRET` | Used to cryptographically sign session cookies |
 | `AI_INTEGRATIONS_ANTHROPIC_BASE_URL` | Anthropic proxy base URL (Replit AI integration) |
 | `AI_INTEGRATIONS_ANTHROPIC_API_KEY` | Anthropic proxy API key (Replit AI integration) |
 | `DATABASE_URL` | PostgreSQL connection string (Replit managed) |
 
 ## Security Model
-- **Authentication**: Session cookie (`atlas_sess`) signed with `SESSION_SECRET` via `cookie-parser`. Login validates `APP_PASSWORD`; sessions last 7 days.
-- **Public routes**: `GET /api/healthz`, `GET /api/auth/status`, `POST /api/auth/login`, `POST /api/auth/logout`.
+- **Authentication**: Per-user accounts (email + bcrypt-hashed password). Session cookie (`atlas_sess`) is the user id, signed with `SESSION_SECRET` via `cookie-parser`. Sessions last 7 days. `req.user` is populated by `requireSession` middleware which looks up the user from the cookie on every request.
+- **Public routes**: `GET /api/healthz`, `GET /api/auth/status`, `POST /api/auth/login`, `POST /api/auth/signup`, `POST /api/auth/logout`.
 - **Protected routes**: All other `/api/*` routes require a valid session. Any 401 response redirects the frontend to the login page.
-- **Rate limiting**: 120 req/min globally; 15 req/min on AI-backed endpoints (`POST /assistant/chat`, `POST /messages/:id/suggest-reply`, `GET /dashboard/briefing`, `GET /stocks/:ticker/analysis`); 10 failed attempts per 15 min on `POST /auth/login`.
+- **Per-user data**: Watchlist is scoped per user (FK + unique (user_id, ticker)). All watchlist routes filter and insert with `req.user.id`. Other tables (chat, tasks, events, transactions, messages, preferences) remain shared across users — see follow-ups for scoping the rest.
+- **Rate limiting**: 120 req/min globally; 15 req/min on AI-backed endpoints (`POST /assistant/chat`, `POST /messages/:id/suggest-reply`, `GET /dashboard/briefing`, `GET /stocks/:ticker/analysis`); 10 failed attempts per 15 min on both `POST /auth/login` and `POST /auth/signup`.
 - **Input limits**: 50 kb request body; chat content max 4000 chars; reply text max 2000 chars.
 - **CORS**: Restricted to `https://${REPLIT_DEV_DOMAIN}` with `credentials: true`.
 
@@ -32,6 +33,9 @@ All secrets are managed via Replit Secrets (never stored in source code):
 - Chat replies that include `REMEMBER: <text>` lines are auto-extracted into the preferences table and hidden from the user-visible reply.
 - Inbox messages are seeded conversation samples; "Send" marks them replied locally (real WhatsApp send/receive needs a paid third-party API).
 - The dashboard summary loads instantly; the AI-generated daily briefing streams in afterward without blocking the page.
+
+## Migrations
+Drizzle uses `push` (no formal migrations). When a schema change can't be applied with a clean `push` (e.g. adding a NOT NULL column with no default to a non-empty table), put the data migration in `scripts/src/*.ts` and wire it into `scripts/post-merge.sh` to run **before** `pnpm --filter db push`. The script must be idempotent so repeated runs are safe. Example: `scripts/src/migrate-multi-user.ts` adds the users table, seeds the default owner from `APP_PASSWORD`, and backfills `watchlist.user_id`.
 
 ## Stocks page
 - `/stocks` page lets the user search any public ticker, view fundamentals + a 1-year price chart with 50/200-day SMAs, get an AI-generated informational summary, and maintain a persistent watchlist (capped at 100 tickers).

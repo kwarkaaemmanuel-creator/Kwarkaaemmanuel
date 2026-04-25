@@ -1,12 +1,29 @@
 import {
   pgTable,
   serial,
+  integer,
   text,
   timestamp,
   boolean,
   doublePrecision,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
+
+export const usersTable = pgTable(
+  "users",
+  {
+    id: serial("id").primaryKey(),
+    email: text("email").notNull(),
+    passwordHash: text("password_hash").notNull(),
+    displayName: text("display_name"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => ({
+    emailUnique: uniqueIndex("users_email_unique").on(table.email),
+  }),
+);
 
 export const chatMessagesTable = pgTable("chat_messages", {
   id: serial("id").primaryKey(),
@@ -80,6 +97,9 @@ export const watchlistTable = pgTable(
   "watchlist",
   {
     id: serial("id").primaryKey(),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => usersTable.id, { onDelete: "cascade" }),
     ticker: text("ticker").notNull(),
     notes: text("notes"),
     addedAt: timestamp("added_at", { withTimezone: true })
@@ -87,6 +107,9 @@ export const watchlistTable = pgTable(
       .defaultNow(),
   },
   (table) => ({
-    tickerUnique: uniqueIndex("watchlist_ticker_unique").on(table.ticker),
+    userTickerUnique: uniqueIndex("watchlist_user_ticker_unique").on(
+      table.userId,
+      table.ticker,
+    ),
   }),
 );

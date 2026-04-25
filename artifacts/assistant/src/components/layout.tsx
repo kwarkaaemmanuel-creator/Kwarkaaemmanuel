@@ -1,18 +1,20 @@
 import { Link, useLocation } from "wouter";
-import { 
-  Home, 
-  MessageSquare, 
-  Calendar, 
-  CheckSquare, 
-  Wallet, 
+import {
+  Home,
+  MessageSquare,
+  Calendar,
+  CheckSquare,
+  Wallet,
   TrendingUp,
-  Inbox, 
+  Inbox,
   Settings,
-  Menu
+  Menu,
+  LogOut,
 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import type { AuthUser } from "@workspace/api-client-react";
 
 const NAV_ITEMS = [
   { href: "/", label: "Today", icon: Home },
@@ -25,7 +27,13 @@ const NAV_ITEMS = [
   { href: "/preferences", label: "Preferences", icon: Settings },
 ];
 
-export function Layout({ children }: { children: React.ReactNode }) {
+interface LayoutProps {
+  children: React.ReactNode;
+  user: AuthUser;
+  onLogout: () => void;
+}
+
+export function Layout({ children, user, onLogout }: LayoutProps) {
   const [location] = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -52,11 +60,52 @@ export function Layout({ children }: { children: React.ReactNode }) {
     </nav>
   );
 
+  const userInitial = (
+    (user.displayName?.trim() || user.email).charAt(0) || "?"
+  ).toUpperCase();
+
+  const UserPanel = ({ compact = false }: { compact?: boolean }) => (
+    <div
+      className={`flex items-center gap-3 ${
+        compact ? "p-3" : "p-4"
+      } rounded-lg border border-sidebar-border/60 bg-sidebar-accent/30`}
+      data-testid="user-panel"
+    >
+      <div className="h-8 w-8 rounded-full bg-primary/20 flex items-center justify-center shrink-0">
+        <span className="text-sm font-medium text-primary">{userInitial}</span>
+      </div>
+      <div className="flex-1 min-w-0">
+        <div
+          className="text-sm font-medium truncate text-sidebar-foreground"
+          data-testid="user-display-name"
+        >
+          {user.displayName?.trim() || user.email}
+        </div>
+        {user.displayName?.trim() ? (
+          <div className="text-xs text-sidebar-foreground/60 truncate">
+            {user.email}
+          </div>
+        ) : null}
+      </div>
+      <Button
+        variant="ghost"
+        size="icon"
+        onClick={onLogout}
+        title="Sign out"
+        aria-label="Sign out"
+        data-testid="logout-button"
+        className="h-8 w-8 shrink-0 text-sidebar-foreground/60 hover:text-sidebar-foreground"
+      >
+        <LogOut className="h-4 w-4" />
+      </Button>
+    </div>
+  );
+
   return (
     <div className="flex h-screen bg-background overflow-hidden">
       {/* Desktop Sidebar */}
       <aside className="hidden md:flex w-64 flex-col bg-sidebar border-r border-sidebar-border h-full">
-        <div className="p-6">
+        <div className="p-6 flex flex-col h-full">
           <div className="flex items-center gap-3 mb-8">
             <div className="h-8 w-8 rounded-full bg-primary flex items-center justify-center shadow-inner">
               <span className="text-primary-foreground font-serif font-bold text-lg leading-none">A</span>
@@ -64,6 +113,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
             <h1 className="font-serif text-xl font-semibold tracking-tight text-sidebar-foreground">Atlas</h1>
           </div>
           <NavLinks />
+          <div className="mt-auto pt-6">
+            <UserPanel />
+          </div>
         </div>
       </aside>
 
@@ -81,10 +133,13 @@ export function Layout({ children }: { children: React.ReactNode }) {
               <Menu className="h-6 w-6" />
             </Button>
           </SheetTrigger>
-          <SheetContent side="left" className="w-64 bg-sidebar p-6 border-r-0">
+          <SheetContent side="left" className="w-64 bg-sidebar p-6 border-r-0 flex flex-col">
             <div className="mb-8 mt-4">
               <h2 className="text-sm font-medium text-muted-foreground uppercase tracking-wider mb-4">Navigation</h2>
               <NavLinks />
+            </div>
+            <div className="mt-auto">
+              <UserPanel compact />
             </div>
           </SheetContent>
         </Sheet>

@@ -17,22 +17,21 @@ import type {
 } from "@tanstack/react-query";
 
 import type {
+  AuthStatus,
   ChatMessage,
   ChatMessageInput,
   DashboardSummary,
   Event,
   EventInput,
-  GetAuthStatus200,
   GetDailyBriefing200,
   HealthStatus,
   InboxMessage,
-  Login200,
-  LoginBody,
-  Logout200,
+  LoginInput,
   Preference,
   PreferenceInput,
   ReplyInput,
   SendChatMessage200,
+  SignupInput,
   StockAnalysis,
   StockHistory,
   StockQuote,
@@ -62,8 +61,8 @@ export const getGetAuthStatusUrl = () => {
 
 export const getAuthStatus = async (
   options?: RequestInit,
-): Promise<GetAuthStatus200> => {
-  return customFetch<GetAuthStatus200>(getGetAuthStatusUrl(), {
+): Promise<AuthStatus> => {
+  return customFetch<AuthStatus>(getGetAuthStatusUrl(), {
     ...options,
     method: "GET",
   });
@@ -129,21 +128,21 @@ export function useGetAuthStatus<
 }
 
 /**
- * @summary Start a session by providing the app password
+ * @summary Sign in with email and password
  */
 export const getLoginUrl = () => {
   return `/api/auth/login`;
 };
 
 export const login = async (
-  loginBody: LoginBody,
+  loginInput: LoginInput,
   options?: RequestInit,
-): Promise<Login200> => {
-  return customFetch<Login200>(getLoginUrl(), {
+): Promise<AuthStatus> => {
+  return customFetch<AuthStatus>(getLoginUrl(), {
     ...options,
     method: "POST",
     headers: { "Content-Type": "application/json", ...options?.headers },
-    body: JSON.stringify(loginBody),
+    body: JSON.stringify(loginInput),
   });
 };
 
@@ -154,14 +153,14 @@ export const getLoginMutationOptions = <
   mutation?: UseMutationOptions<
     Awaited<ReturnType<typeof login>>,
     TError,
-    { data: BodyType<LoginBody> },
+    { data: BodyType<LoginInput> },
     TContext
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseMutationOptions<
   Awaited<ReturnType<typeof login>>,
   TError,
-  { data: BodyType<LoginBody> },
+  { data: BodyType<LoginInput> },
   TContext
 > => {
   const mutationKey = ["login"];
@@ -175,7 +174,7 @@ export const getLoginMutationOptions = <
 
   const mutationFn: MutationFunction<
     Awaited<ReturnType<typeof login>>,
-    { data: BodyType<LoginBody> }
+    { data: BodyType<LoginInput> }
   > = (props) => {
     const { data } = props ?? {};
 
@@ -188,11 +187,11 @@ export const getLoginMutationOptions = <
 export type LoginMutationResult = NonNullable<
   Awaited<ReturnType<typeof login>>
 >;
-export type LoginMutationBody = BodyType<LoginBody>;
+export type LoginMutationBody = BodyType<LoginInput>;
 export type LoginMutationError = ErrorType<void>;
 
 /**
- * @summary Start a session by providing the app password
+ * @summary Sign in with email and password
  */
 export const useLogin = <
   TError = ErrorType<void>,
@@ -201,17 +200,103 @@ export const useLogin = <
   mutation?: UseMutationOptions<
     Awaited<ReturnType<typeof login>>,
     TError,
-    { data: BodyType<LoginBody> },
+    { data: BodyType<LoginInput> },
     TContext
   >;
   request?: SecondParameter<typeof customFetch>;
 }): UseMutationResult<
   Awaited<ReturnType<typeof login>>,
   TError,
-  { data: BodyType<LoginBody> },
+  { data: BodyType<LoginInput> },
   TContext
 > => {
   return useMutation(getLoginMutationOptions(options));
+};
+
+/**
+ * @summary Create a new account and start a session
+ */
+export const getSignupUrl = () => {
+  return `/api/auth/signup`;
+};
+
+export const signup = async (
+  signupInput: SignupInput,
+  options?: RequestInit,
+): Promise<AuthStatus> => {
+  return customFetch<AuthStatus>(getSignupUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(signupInput),
+  });
+};
+
+export const getSignupMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof signup>>,
+    TError,
+    { data: BodyType<SignupInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof signup>>,
+  TError,
+  { data: BodyType<SignupInput> },
+  TContext
+> => {
+  const mutationKey = ["signup"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof signup>>,
+    { data: BodyType<SignupInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return signup(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SignupMutationResult = NonNullable<
+  Awaited<ReturnType<typeof signup>>
+>;
+export type SignupMutationBody = BodyType<SignupInput>;
+export type SignupMutationError = ErrorType<void>;
+
+/**
+ * @summary Create a new account and start a session
+ */
+export const useSignup = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof signup>>,
+    TError,
+    { data: BodyType<SignupInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof signup>>,
+  TError,
+  { data: BodyType<SignupInput> },
+  TContext
+> => {
+  return useMutation(getSignupMutationOptions(options));
 };
 
 /**
@@ -221,8 +306,8 @@ export const getLogoutUrl = () => {
   return `/api/auth/logout`;
 };
 
-export const logout = async (options?: RequestInit): Promise<Logout200> => {
-  return customFetch<Logout200>(getLogoutUrl(), {
+export const logout = async (options?: RequestInit): Promise<AuthStatus> => {
+  return customFetch<AuthStatus>(getLogoutUrl(), {
     ...options,
     method: "POST",
   });

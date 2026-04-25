@@ -9,6 +9,36 @@ export interface HealthStatus {
   status: string;
 }
 
+export interface AuthUser {
+  id: number;
+  email: string;
+  displayName?: string | null;
+}
+
+export interface AuthStatus {
+  authenticated: boolean;
+  user?: AuthUser | null;
+}
+
+export interface LoginInput {
+  /** @maxLength 254 */
+  email: string;
+  /** @maxLength 200 */
+  password: string;
+}
+
+export interface SignupInput {
+  /** @maxLength 254 */
+  email: string;
+  /**
+   * @minLength 8
+   * @maxLength 200
+   */
+  password: string;
+  /** @maxLength 80 */
+  displayName?: string | null;
+}
+
 export interface ChatMessageInput {
   /** @maxLength 4000 */
   content: string;
@@ -226,22 +256,6 @@ export interface DashboardSummary {
   recentTransactions: Transaction[];
   nextEvent: Event | null;
 }
-
-export type GetAuthStatus200 = {
-  authenticated: boolean;
-};
-
-export type LoginBody = {
-  password: string;
-};
-
-export type Login200 = {
-  authenticated: boolean;
-};
-
-export type Logout200 = {
-  authenticated: boolean;
-};
 
 export type SendChatMessage200 = {
   user: ChatMessage;
