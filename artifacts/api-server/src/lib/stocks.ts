@@ -1,4 +1,5 @@
 import YahooFinance from "yahoo-finance2";
+import { getSectorMedians } from "./sector-medians";
 
 const yahooFinance = new YahooFinance({
   suppressNotices: ["yahooSurvey", "ripHistorical"],
@@ -109,32 +110,6 @@ export type StockQuoteData = {
   asOf: Date;
 };
 
-const SECTOR_MEDIANS: Record<
-  string,
-  { pe: number; revenueGrowth: number }
-> = {
-  Technology: { pe: 30, revenueGrowth: 10 },
-  "Communication Services": { pe: 20, revenueGrowth: 7 },
-  "Consumer Cyclical": { pe: 22, revenueGrowth: 6 },
-  "Consumer Defensive": { pe: 22, revenueGrowth: 5 },
-  Healthcare: { pe: 25, revenueGrowth: 7 },
-  "Financial Services": { pe: 13, revenueGrowth: 5 },
-  Industrials: { pe: 22, revenueGrowth: 6 },
-  Energy: { pe: 13, revenueGrowth: 3 },
-  "Basic Materials": { pe: 16, revenueGrowth: 4 },
-  "Real Estate": { pe: 30, revenueGrowth: 5 },
-  Utilities: { pe: 18, revenueGrowth: 3 },
-};
-
-function lookupSectorMedians(
-  sector: string | null,
-): { pe: number | null; revenueGrowth: number | null } {
-  if (!sector) return { pe: null, revenueGrowth: null };
-  const entry = SECTOR_MEDIANS[sector];
-  if (!entry) return { pe: null, revenueGrowth: null };
-  return { pe: entry.pe, revenueGrowth: entry.revenueGrowth };
-}
-
 export type StockHistoryPointData = {
   date: Date;
   close: number;
@@ -244,7 +219,7 @@ export async function fetchQuote(rawTicker: string): Promise<StockQuoteData> {
       : null;
 
   const sectorName = (profile as { sector?: string }).sector ?? null;
-  const sectorMedians = lookupSectorMedians(sectorName);
+  const sectorMedians = getSectorMedians(sectorName);
 
   type TrendRow = {
     period?: string;

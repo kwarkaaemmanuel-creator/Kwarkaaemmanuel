@@ -726,8 +726,8 @@ function SectorComparison({
         <h2 className="font-serif text-lg">vs sector</h2>
       </div>
       <p className="text-xs text-muted-foreground mb-4">
-        How this company compares against approximate {sector ?? "sector"} medians.
-        Sector benchmarks are reference figures, not live data.
+        How this company compares against {sector ?? "sector"} medians, refreshed
+        once a day from a basket of representative tickers in each sector.
       </p>
       <div className="grid sm:grid-cols-2 gap-4">
         <SectorRow
