@@ -102,6 +102,7 @@ export const watchlistTable = pgTable(
       .references(() => usersTable.id, { onDelete: "cascade" }),
     ticker: text("ticker").notNull(),
     notes: text("notes"),
+    tag: text("tag"),
     addedAt: timestamp("added_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

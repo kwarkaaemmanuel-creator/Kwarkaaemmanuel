@@ -38,3 +38,4 @@ export * from "./transactionInput";
 export * from "./transactionInputKind";
 export * from "./watchlistInput";
 export * from "./watchlistItem";
+export * from "./watchlistPatchInput";

@@ -467,6 +467,25 @@ paths:
         name: id
         required: true
         schema: { type: integer }
+    patch:
+      operationId: updateWatchlistItem
+      tags: [watchlist]
+      summary: Update notes and tag for a watchlist item
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WatchlistPatchInput" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WatchlistItem" }
+        "400":
+          description: Invalid input
+        "404":
+          description: Not found
     delete:
       operationId: deleteWatchlistItem
       tags: [watchlist]
@@ -631,6 +650,12 @@ components:
       properties:
         ticker: { type: string, maxLength: 12 }
         notes: { type: string, nullable: true, maxLength: 280 }
+        tag: { type: string, nullable: true, maxLength: 40 }
+    WatchlistPatchInput:
+      type: object
+      properties:
+        notes: { type: string, nullable: true, maxLength: 280 }
+        tag: { type: string, nullable: true, maxLength: 40 }
     WatchlistItem:
       allOf:
         - $ref: "#/components/schemas/WatchlistInput"

@@ -6,6 +6,9 @@ import {
   DeleteWatchlistItemParams,
   ListWatchlistResponse,
   ListWatchlistResponseItem,
+  UpdateWatchlistItemBody,
+  UpdateWatchlistItemParams,
+  UpdateWatchlistItemResponse,
 } from "@workspace/api-zod";
 
 const router: IRouter = Router();
@@ -61,9 +64,21 @@ router.post("/watchlist", async (req, res): Promise<void> => {
   }
 
   try {
+    const rawTag = parsed.data.tag;
+    const tag =
+      rawTag === undefined || rawTag === null
+        ? null
+        : rawTag.trim() === ""
+          ? null
+          : rawTag.trim();
     const [row] = await db
       .insert(watchlistTable)
-      .values({ userId, ticker, notes: parsed.data.notes ?? null })
+      .values({
+        userId,
+        ticker,
+        notes: parsed.data.notes ?? null,
+        tag,
+      })
       .returning();
     res.status(201).json(ListWatchlistResponseItem.parse(row));
   } catch (err) {
@@ -85,6 +100,62 @@ router.post("/watchlist", async (req, res): Promise<void> => {
     }
     throw err;
   }
+});
+
+router.patch("/watchlist/:id", async (req, res): Promise<void> => {
+  const userId = req.user!.id;
+  const params = UpdateWatchlistItemParams.safeParse(req.params);
+  const body = UpdateWatchlistItemBody.safeParse(req.body);
+  if (!params.success || !body.success) {
+    res.status(400).json({ error: "Invalid request" });
+    return;
+  }
+
+  const updates: { notes?: string | null; tag?: string | null } = {};
+  if (Object.prototype.hasOwnProperty.call(body.data, "notes")) {
+    const v = body.data.notes;
+    updates.notes = v === undefined || v === null ? null : v;
+  }
+  if (Object.prototype.hasOwnProperty.call(body.data, "tag")) {
+    const v = body.data.tag;
+    updates.tag =
+      v === undefined || v === null ? null : v.trim() === "" ? null : v.trim();
+  }
+
+  if (Object.keys(updates).length === 0) {
+    const [existing] = await db
+      .select()
+      .from(watchlistTable)
+      .where(
+        and(
+          eq(watchlistTable.id, params.data.id),
+          eq(watchlistTable.userId, userId),
+        ),
+      )
+      .limit(1);
+    if (!existing) {
+      res.status(404).json({ error: "Not found" });
+      return;
+    }
+    res.json(UpdateWatchlistItemResponse.parse(existing));
+    return;
+  }
+
+  const [row] = await db
+    .update(watchlistTable)
+    .set(updates)
+    .where(
+      and(
+        eq(watchlistTable.id, params.data.id),
+        eq(watchlistTable.userId, userId),
+      ),
+    )
+    .returning();
+  if (!row) {
+    res.status(404).json({ error: "Not found" });
+    return;
+  }
+  res.json(UpdateWatchlistItemResponse.parse(row));
 });
 
 router.delete("/watchlist/:id", async (req, res): Promise<void> => {

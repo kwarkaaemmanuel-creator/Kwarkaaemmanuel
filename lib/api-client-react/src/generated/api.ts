@@ -41,6 +41,7 @@ import type {
   TransactionInput,
   WatchlistInput,
   WatchlistItem,
+  WatchlistPatchInput,
 } from "./api.schemas";
 
 import { customFetch } from "../custom-fetch";
@@ -2416,6 +2417,93 @@ export const useAddWatchlistItem = <
   TContext
 > => {
   return useMutation(getAddWatchlistItemMutationOptions(options));
+};
+
+/**
+ * @summary Update notes and tag for a watchlist item
+ */
+export const getUpdateWatchlistItemUrl = (id: number) => {
+  return `/api/watchlist/${id}`;
+};
+
+export const updateWatchlistItem = async (
+  id: number,
+  watchlistPatchInput: WatchlistPatchInput,
+  options?: RequestInit,
+): Promise<WatchlistItem> => {
+  return customFetch<WatchlistItem>(getUpdateWatchlistItemUrl(id), {
+    ...options,
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(watchlistPatchInput),
+  });
+};
+
+export const getUpdateWatchlistItemMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateWatchlistItem>>,
+    TError,
+    { id: number; data: BodyType<WatchlistPatchInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateWatchlistItem>>,
+  TError,
+  { id: number; data: BodyType<WatchlistPatchInput> },
+  TContext
+> => {
+  const mutationKey = ["updateWatchlistItem"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateWatchlistItem>>,
+    { id: number; data: BodyType<WatchlistPatchInput> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateWatchlistItem(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateWatchlistItemMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateWatchlistItem>>
+>;
+export type UpdateWatchlistItemMutationBody = BodyType<WatchlistPatchInput>;
+export type UpdateWatchlistItemMutationError = ErrorType<void>;
+
+/**
+ * @summary Update notes and tag for a watchlist item
+ */
+export const useUpdateWatchlistItem = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateWatchlistItem>>,
+    TError,
+    { id: number; data: BodyType<WatchlistPatchInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateWatchlistItem>>,
+  TError,
+  { id: number; data: BodyType<WatchlistPatchInput> },
+  TContext
+> => {
+  return useMutation(getUpdateWatchlistItemMutationOptions(options));
 };
 
 export const getDeleteWatchlistItemUrl = (id: number) => {

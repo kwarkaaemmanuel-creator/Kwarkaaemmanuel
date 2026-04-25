@@ -451,10 +451,13 @@ export const listWatchlistResponseOneTickerMax = 12;
 
 export const listWatchlistResponseOneNotesMax = 280;
 
+export const listWatchlistResponseOneTagMax = 40;
+
 export const ListWatchlistResponseItem = zod
   .object({
     ticker: zod.string().max(listWatchlistResponseOneTickerMax),
     notes: zod.string().max(listWatchlistResponseOneNotesMax).nullish(),
+    tag: zod.string().max(listWatchlistResponseOneTagMax).nullish(),
   })
   .and(
     zod.object({
@@ -468,10 +471,48 @@ export const addWatchlistItemBodyTickerMax = 12;
 
 export const addWatchlistItemBodyNotesMax = 280;
 
+export const addWatchlistItemBodyTagMax = 40;
+
 export const AddWatchlistItemBody = zod.object({
   ticker: zod.string().max(addWatchlistItemBodyTickerMax),
   notes: zod.string().max(addWatchlistItemBodyNotesMax).nullish(),
+  tag: zod.string().max(addWatchlistItemBodyTagMax).nullish(),
 });
+
+/**
+ * @summary Update notes and tag for a watchlist item
+ */
+export const UpdateWatchlistItemParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const updateWatchlistItemBodyNotesMax = 280;
+
+export const updateWatchlistItemBodyTagMax = 40;
+
+export const UpdateWatchlistItemBody = zod.object({
+  notes: zod.string().max(updateWatchlistItemBodyNotesMax).nullish(),
+  tag: zod.string().max(updateWatchlistItemBodyTagMax).nullish(),
+});
+
+export const updateWatchlistItemResponseOneTickerMax = 12;
+
+export const updateWatchlistItemResponseOneNotesMax = 280;
+
+export const updateWatchlistItemResponseOneTagMax = 40;
+
+export const UpdateWatchlistItemResponse = zod
+  .object({
+    ticker: zod.string().max(updateWatchlistItemResponseOneTickerMax),
+    notes: zod.string().max(updateWatchlistItemResponseOneNotesMax).nullish(),
+    tag: zod.string().max(updateWatchlistItemResponseOneTagMax).nullish(),
+  })
+  .and(
+    zod.object({
+      id: zod.number(),
+      addedAt: zod.coerce.date(),
+    }),
+  );
 
 export const DeleteWatchlistItemParams = zod.object({
   id: zod.coerce.number(),

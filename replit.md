@@ -6,7 +6,7 @@ Atlas is a calm, intelligent personal assistant that manages your schedule, mone
 - **Frontend**: `artifacts/assistant` — React + Vite, wouter routing, TanStack Query, shadcn/ui, served at `/`.
 - **API**: `artifacts/api-server` — Express + Pino, Drizzle ORM over Postgres, served at `/api`.
 - **Spec**: `lib/api-spec/openapi.yaml` drives generated React Query hooks and Zod validators.
-- **DB schema**: `lib/db/src/schema/index.ts` — users, chat_messages, events, tasks, transactions, inbox_messages, preferences, watchlist (FK to users, unique index on (user_id, ticker)).
+- **DB schema**: `lib/db/src/schema/index.ts` — users, chat_messages, events, tasks, transactions, inbox_messages, preferences, watchlist (FK to users, unique index on (user_id, ticker), nullable `notes` and `tag` columns).
 - **AI**: Anthropic via Replit AI Integrations (`claude-haiku-4-5`). System prompt + injected user-data context lives in `artifacts/api-server/src/lib/context.ts`.
 
 ## Required Environment Secrets
@@ -39,6 +39,7 @@ Drizzle uses `push` (no formal migrations). When a schema change can't be applie
 
 ## Stocks page
 - `/stocks` page lets the user search any public ticker, view fundamentals + a 1-year price chart with 50/200-day SMAs, get an AI-generated informational summary, and maintain a persistent watchlist (capped at 100 tickers).
+- Watchlist sidebar items are expandable: each item shows a chevron toggle that reveals an inline editor for an optional tag (e.g. `long-term`, `earnings watch`) and free-form notes (max 280 chars). Tags render as a small chip next to the ticker when set. Edits are saved via `PATCH /api/watchlist/:id` (notes/tag are both optional and nullable; empty values are stored as `NULL`).
 - Yahoo Finance data via `yahoo-finance2` v3 in `artifacts/api-server/src/lib/stocks.ts`; quote (10-min TTL) and history (30-min TTL) caches are bounded LRU (200 entries).
 - Analysis endpoint: prompt forbids buy/sell/hold recommendations; AI JSON output is Zod-validated and scanned by a regex policy guard — on violation or schema failure, a deterministic fallback is returned.
 - Disclaimer banner at the top and a longer disclaimer paragraph at the bottom of the page; the analysis card includes its own short disclaimer line.

@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import {
   useGetStockQuote,
   useGetStockHistory,
@@ -6,6 +6,7 @@ import {
   useListWatchlist,
   useAddWatchlistItem,
   useDeleteWatchlistItem,
+  useUpdateWatchlistItem,
   getListWatchlistQueryKey,
   getGetStockAnalysisQueryKey,
   type WatchlistItem,
@@ -13,6 +14,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { ErrorState } from "@/components/states";
 import {
   LineChart,
@@ -29,6 +31,8 @@ import {
   ArrowDownRight,
   ArrowUpRight,
   CalendarClock,
+  ChevronDown,
+  ChevronRight,
   Circle,
   Loader2,
   Plus,
@@ -36,6 +40,7 @@ import {
   Scale,
   Search,
   Star,
+  Tag as TagIcon,
   Trash2,
   TrendingUp,
 } from "lucide-react";
@@ -112,9 +117,43 @@ export default function Stocks() {
             id: -Date.now(),
             ticker,
             notes: vars.data.notes ?? null,
+            tag: vars.data.tag ?? null,
             addedAt: new Date().toISOString(),
           };
           qc.setQueryData<WatchlistList>(watchlistKey, [optimistic, ...previous]);
+        }
+        return { previous };
+      },
+      onError: (_err, _vars, ctx) => {
+        if (ctx?.previous) qc.setQueryData(watchlistKey, ctx.previous);
+      },
+      onSettled: () => {
+        qc.invalidateQueries({ queryKey: watchlistKey });
+      },
+    },
+  });
+  const updateWatch = useUpdateWatchlistItem({
+    mutation: {
+      onMutate: async (vars) => {
+        await qc.cancelQueries({ queryKey: watchlistKey });
+        const previous = qc.getQueryData<WatchlistList>(watchlistKey);
+        if (previous) {
+          qc.setQueryData<WatchlistList>(
+            watchlistKey,
+            previous.map((w) =>
+              w.id === vars.id
+                ? {
+                    ...w,
+                    ...(vars.data.notes !== undefined
+                      ? { notes: vars.data.notes }
+                      : {}),
+                    ...(vars.data.tag !== undefined
+                      ? { tag: vars.data.tag }
+                      : {}),
+                  }
+                : w,
+            ),
+          );
         }
         return { previous };
       },
@@ -235,29 +274,16 @@ export default function Stocks() {
                 ) : (
                   <ul className="space-y-1">
                     {(watchlist.data ?? []).map((item) => (
-                      <li
+                      <WatchlistEntry
                         key={item.id}
-                        className={`group flex items-center gap-1 px-2 py-1.5 rounded border text-sm cursor-pointer transition-colors ${
-                          ticker === item.ticker
-                            ? "bg-primary text-primary-foreground border-primary"
-                            : "border-border hover:border-primary/50"
-                        }`}
-                        onClick={() => setTicker(item.ticker)}
-                      >
-                        <span className="font-medium flex-1">{item.ticker}</span>
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            removeWatch.mutate({ id: item.id });
-                          }}
-                          className={`opacity-0 group-hover:opacity-100 transition-opacity ${
-                            ticker === item.ticker ? "text-primary-foreground" : "text-muted-foreground hover:text-destructive"
-                          }`}
-                          aria-label={`Remove ${item.ticker}`}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </li>
+                        item={item}
+                        active={ticker === item.ticker}
+                        onSelect={() => setTicker(item.ticker)}
+                        onRemove={() => removeWatch.mutate({ id: item.id })}
+                        onSave={(data) =>
+                          updateWatch.mutate({ id: item.id, data })
+                        }
+                      />
                     ))}
                   </ul>
                 )}
@@ -808,5 +834,195 @@ function Section({
       </div>
       <p className="text-foreground/85 leading-relaxed">{text}</p>
     </div>
+  );
+}
+
+function WatchlistEntry({
+  item,
+  active,
+  onSelect,
+  onRemove,
+  onSave,
+}: {
+  item: WatchlistItem;
+  active: boolean;
+  onSelect: () => void;
+  onRemove: () => void;
+  onSave: (data: { notes?: string | null; tag?: string | null }) => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const [notes, setNotes] = useState(item.notes ?? "");
+  const [tag, setTag] = useState(item.tag ?? "");
+
+  useEffect(() => {
+    if (!expanded) {
+      setNotes(item.notes ?? "");
+      setTag(item.tag ?? "");
+    }
+  }, [item.notes, item.tag, expanded]);
+
+  const dirty =
+    notes !== (item.notes ?? "") || tag.trim() !== (item.tag ?? "");
+
+  return (
+    <li
+      className={`rounded border text-sm transition-colors ${
+        active
+          ? "bg-primary text-primary-foreground border-primary"
+          : "border-border"
+      }`}
+    >
+      <div
+        className="group flex items-center gap-1 px-2 py-1.5 cursor-pointer"
+        onClick={onSelect}
+      >
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            setExpanded((v) => !v);
+          }}
+          className={`shrink-0 ${
+            active ? "text-primary-foreground" : "text-muted-foreground"
+          }`}
+          aria-label={expanded ? `Collapse ${item.ticker}` : `Expand ${item.ticker}`}
+          aria-expanded={expanded}
+          data-testid={`watchlist-toggle-${item.ticker}`}
+        >
+          {expanded ? (
+            <ChevronDown className="h-3.5 w-3.5" />
+          ) : (
+            <ChevronRight className="h-3.5 w-3.5" />
+          )}
+        </button>
+        <span className="font-medium">{item.ticker}</span>
+        {item.tag && (
+          <span
+            className={`ml-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-medium leading-none truncate max-w-[110px] ${
+              active
+                ? "bg-primary-foreground/20 text-primary-foreground"
+                : "bg-muted text-muted-foreground"
+            }`}
+            title={item.tag}
+          >
+            <TagIcon className="h-2.5 w-2.5 shrink-0" />
+            <span className="truncate">{item.tag}</span>
+          </span>
+        )}
+        <span className="flex-1" />
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onRemove();
+          }}
+          className={`opacity-0 group-hover:opacity-100 transition-opacity ${
+            active
+              ? "text-primary-foreground"
+              : "text-muted-foreground hover:text-destructive"
+          }`}
+          aria-label={`Remove ${item.ticker}`}
+        >
+          <Trash2 className="h-3.5 w-3.5" />
+        </button>
+      </div>
+
+      {expanded && (
+        <div
+          className={`px-2.5 pb-2.5 pt-1 space-y-2 border-t ${
+            active
+              ? "border-primary-foreground/20 bg-primary/95"
+              : "border-border bg-background"
+          }`}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div>
+            <label
+              className={`block text-[10px] uppercase tracking-wider mb-1 ${
+                active
+                  ? "text-primary-foreground/80"
+                  : "text-muted-foreground"
+              }`}
+              htmlFor={`watchlist-tag-${item.id}`}
+            >
+              Tag
+            </label>
+            <Input
+              id={`watchlist-tag-${item.id}`}
+              value={tag}
+              onChange={(e) => setTag(e.target.value)}
+              placeholder="e.g. long-term"
+              maxLength={40}
+              className={`h-7 text-xs ${active ? "bg-background text-foreground" : ""}`}
+              data-testid={`watchlist-tag-input-${item.ticker}`}
+            />
+          </div>
+          <div>
+            <label
+              className={`block text-[10px] uppercase tracking-wider mb-1 ${
+                active
+                  ? "text-primary-foreground/80"
+                  : "text-muted-foreground"
+              }`}
+              htmlFor={`watchlist-notes-${item.id}`}
+            >
+              Notes
+            </label>
+            <Textarea
+              id={`watchlist-notes-${item.id}`}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Why are you watching this?"
+              maxLength={280}
+              rows={3}
+              className={`text-xs resize-none ${active ? "bg-background text-foreground" : ""}`}
+              data-testid={`watchlist-notes-input-${item.ticker}`}
+            />
+            <div
+              className={`text-[10px] mt-0.5 text-right ${
+                active
+                  ? "text-primary-foreground/70"
+                  : "text-muted-foreground"
+              }`}
+            >
+              {notes.length}/280
+            </div>
+          </div>
+          <div className="flex items-center justify-end gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant={active ? "secondary" : "ghost"}
+              className="h-7 px-2 text-xs"
+              onClick={() => {
+                setNotes(item.notes ?? "");
+                setTag(item.tag ?? "");
+              }}
+              disabled={!dirty}
+            >
+              Reset
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={active ? "secondary" : "default"}
+              className="h-7 px-3 text-xs"
+              onClick={() => {
+                const trimmedNotes = notes.trim();
+                const trimmedTag = tag.trim();
+                onSave({
+                  notes: trimmedNotes === "" ? null : trimmedNotes,
+                  tag: trimmedTag === "" ? null : trimmedTag,
+                });
+              }}
+              disabled={!dirty}
+              data-testid={`watchlist-save-${item.ticker}`}
+            >
+              Save
+            </Button>
+          </div>
+        </div>
+      )}
+    </li>
   );
 }

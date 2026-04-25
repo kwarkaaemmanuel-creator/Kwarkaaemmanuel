@@ -11,4 +11,6 @@ export interface WatchlistInput {
   ticker: string;
   /** @maxLength 280 */
   notes?: string | null;
+  /** @maxLength 40 */
+  tag?: string | null;
 }
