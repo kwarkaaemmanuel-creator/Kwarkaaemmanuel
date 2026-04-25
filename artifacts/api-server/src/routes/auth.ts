@@ -1,5 +1,6 @@
-import { Router, type IRouter } from "express";
+import { Router, type IRouter, type Request } from "express";
 import bcrypt from "bcryptjs";
+import crypto from "node:crypto";
 import { db, usersTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import {
@@ -17,6 +18,16 @@ const MAX_PASSWORD_LEN = 200;
 const MAX_EMAIL_LEN = 254;
 const MAX_DISPLAY_NAME_LEN = 80;
 
+const GOOGLE_CLIENT_ID = process.env["GOOGLE_OAUTH_CLIENT_ID"];
+const GOOGLE_CLIENT_SECRET = process.env["GOOGLE_OAUTH_CLIENT_SECRET"];
+const GOOGLE_AUTH_ENDPOINT = "https://accounts.google.com/o/oauth2/v2/auth";
+const GOOGLE_TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token";
+const GOOGLE_USERINFO_ENDPOINT =
+  "https://openidconnect.googleapis.com/v1/userinfo";
+const OAUTH_STATE_COOKIE = "atlas_oauth_state";
+const OAUTH_STATE_MAX_AGE_MS = 10 * 60 * 1000;
+const POST_LOGIN_REDIRECT = "/";
+
 function normalizeEmail(email: unknown): string | null {
   if (typeof email !== "string") return null;
   const trimmed = email.trim().toLowerCase();
@@ -31,6 +42,24 @@ function publicUser(user: {
   displayName: string | null;
 }): { id: number; email: string; displayName: string | null } {
   return { id: user.id, email: user.email, displayName: user.displayName };
+}
+
+function getGoogleRedirectUri(req: Request): string {
+  const override = process.env["GOOGLE_OAUTH_REDIRECT_URL"];
+  if (override) return override;
+  const replitDomain = process.env["REPLIT_DEV_DOMAIN"];
+  if (replitDomain) {
+    return `https://${replitDomain}/api/auth/google/callback`;
+  }
+  const host = req.get("host");
+  const proto =
+    (req.headers["x-forwarded-proto"] as string | undefined) ?? req.protocol;
+  return `${proto}://${host}/api/auth/google/callback`;
+}
+
+function redirectWithError(res: import("express").Response, error: string): void {
+  const url = `${POST_LOGIN_REDIRECT}?auth_error=${encodeURIComponent(error)}`;
+  res.redirect(url);
 }
 
 router.get("/auth/status", async (req, res, next): Promise<void> => {
@@ -68,7 +97,7 @@ router.post("/auth/login", loginRateLimit, async (req, res, next): Promise<void>
       .where(eq(usersTable.email, email))
       .limit(1);
     const user = rows[0];
-    if (!user) {
+    if (!user || !user.passwordHash) {
       res.status(401).json({ error: "Incorrect email or password." });
       return;
     }
@@ -166,5 +195,193 @@ router.post("/auth/logout", (_req, res): void => {
   clearSessionCookie(res);
   res.json({ authenticated: false });
 });
+
+router.get("/auth/google/start", (req, res, next): void => {
+  try {
+    if (!GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_SECRET) {
+      res
+        .status(503)
+        .send(
+          "Google sign-in is not configured. Please set GOOGLE_OAUTH_CLIENT_ID and GOOGLE_OAUTH_CLIENT_SECRET.",
+        );
+      return;
+    }
+    const state = crypto.randomBytes(24).toString("base64url");
+    res.cookie(OAUTH_STATE_COOKIE, state, {
+      httpOnly: true,
+      signed: true,
+      secure: process.env["NODE_ENV"] === "production",
+      sameSite: "lax",
+      maxAge: OAUTH_STATE_MAX_AGE_MS,
+      path: "/",
+    });
+    const url = new URL(GOOGLE_AUTH_ENDPOINT);
+    url.searchParams.set("client_id", GOOGLE_CLIENT_ID);
+    url.searchParams.set("redirect_uri", getGoogleRedirectUri(req));
+    url.searchParams.set("response_type", "code");
+    url.searchParams.set("scope", "openid email profile");
+    url.searchParams.set("state", state);
+    url.searchParams.set("access_type", "online");
+    url.searchParams.set("prompt", "select_account");
+    res.redirect(url.toString());
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get(
+  "/auth/google/callback",
+  async (req, res, next): Promise<void> => {
+    try {
+      if (!GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_SECRET) {
+        res.status(503).send("Google sign-in is not configured.");
+        return;
+      }
+
+      const stateCookie =
+        typeof req.signedCookies?.[OAUTH_STATE_COOKIE] === "string"
+          ? (req.signedCookies[OAUTH_STATE_COOKIE] as string)
+          : null;
+      res.clearCookie(OAUTH_STATE_COOKIE, { path: "/" });
+
+      if (typeof req.query["error"] === "string") {
+        redirectWithError(res, "google");
+        return;
+      }
+
+      const code =
+        typeof req.query["code"] === "string" ? req.query["code"] : null;
+      const stateQuery =
+        typeof req.query["state"] === "string" ? req.query["state"] : null;
+
+      if (
+        !code ||
+        !stateQuery ||
+        !stateCookie ||
+        stateQuery.length !== stateCookie.length ||
+        !crypto.timingSafeEqual(
+          Buffer.from(stateQuery),
+          Buffer.from(stateCookie),
+        )
+      ) {
+        redirectWithError(res, "google");
+        return;
+      }
+
+      const tokenRes = await fetch(GOOGLE_TOKEN_ENDPOINT, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          code,
+          client_id: GOOGLE_CLIENT_ID,
+          client_secret: GOOGLE_CLIENT_SECRET,
+          redirect_uri: getGoogleRedirectUri(req),
+          grant_type: "authorization_code",
+        }),
+      });
+      if (!tokenRes.ok) {
+        redirectWithError(res, "google");
+        return;
+      }
+      const tokens = (await tokenRes.json()) as {
+        access_token?: string;
+        id_token?: string;
+      };
+      if (!tokens.access_token) {
+        redirectWithError(res, "google");
+        return;
+      }
+
+      const userinfoRes = await fetch(GOOGLE_USERINFO_ENDPOINT, {
+        headers: { Authorization: `Bearer ${tokens.access_token}` },
+      });
+      if (!userinfoRes.ok) {
+        redirectWithError(res, "google");
+        return;
+      }
+      const profile = (await userinfoRes.json()) as {
+        sub?: string;
+        email?: string;
+        email_verified?: boolean;
+        name?: string;
+      };
+      if (
+        !profile.sub ||
+        !profile.email ||
+        profile.email_verified !== true
+      ) {
+        redirectWithError(res, "google");
+        return;
+      }
+
+      const email = profile.email.toLowerCase();
+      const incomingDisplayName =
+        typeof profile.name === "string" && profile.name.trim().length > 0
+          ? profile.name.trim().slice(0, MAX_DISPLAY_NAME_LEN)
+          : null;
+
+      const bySub = await db
+        .select()
+        .from(usersTable)
+        .where(eq(usersTable.googleSub, profile.sub))
+        .limit(1);
+      let user = bySub[0];
+
+      if (!user) {
+        const byEmail = await db
+          .select()
+          .from(usersTable)
+          .where(eq(usersTable.email, email))
+          .limit(1);
+        const existing = byEmail[0];
+        if (existing) {
+          const updated = await db
+            .update(usersTable)
+            .set({
+              googleSub: profile.sub,
+              displayName: existing.displayName ?? incomingDisplayName,
+            })
+            .where(eq(usersTable.id, existing.id))
+            .returning();
+          user = updated[0] ?? existing;
+        } else {
+          try {
+            const inserted = await db
+              .insert(usersTable)
+              .values({
+                email,
+                googleSub: profile.sub,
+                displayName: incomingDisplayName,
+                passwordHash: null,
+              })
+              .returning();
+            user = inserted[0];
+          } catch (err) {
+            if ((err as { code?: string })?.code === "23505") {
+              const retry = await db
+                .select()
+                .from(usersTable)
+                .where(eq(usersTable.email, email))
+                .limit(1);
+              user = retry[0];
+            } else {
+              throw err;
+            }
+          }
+        }
+      }
+
+      if (!user) {
+        redirectWithError(res, "google");
+        return;
+      }
+
+      setSessionCookie(res, user.id);
+      res.redirect(POST_LOGIN_REDIRECT);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
 
 export default router;

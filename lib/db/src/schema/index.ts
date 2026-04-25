@@ -14,14 +14,16 @@ export const usersTable = pgTable(
   {
     id: serial("id").primaryKey(),
     email: text("email").notNull(),
-    passwordHash: text("password_hash").notNull(),
+    passwordHash: text("password_hash"),
     displayName: text("display_name"),
+    googleSub: text("google_sub"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
   },
   (table) => ({
     emailUnique: uniqueIndex("users_email_unique").on(table.email),
+    googleSubUnique: uniqueIndex("users_google_sub_unique").on(table.googleSub),
   }),
 );
 
