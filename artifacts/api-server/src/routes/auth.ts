@@ -43,12 +43,14 @@ function publicUser(user: {
   displayName: string | null;
   passwordHash: string | null;
   googleSub: string | null;
+  welcomedAt: Date | null;
 }): {
   id: number;
   email: string;
   displayName: string | null;
   hasPassword: boolean;
   googleEmail: string | null;
+  welcomedAt: string | null;
 } {
   return {
     id: user.id,
@@ -56,6 +58,7 @@ function publicUser(user: {
     displayName: user.displayName,
     hasPassword: user.passwordHash !== null,
     googleEmail: user.googleSub !== null ? user.email : null,
+    welcomedAt: user.welcomedAt ? user.welcomedAt.toISOString() : null,
   };
 }
 
@@ -248,6 +251,7 @@ router.patch(
           displayName: usersTable.displayName,
           passwordHash: usersTable.passwordHash,
           googleSub: usersTable.googleSub,
+          welcomedAt: usersTable.welcomedAt,
         });
       const row = updated[0];
       if (!row) {

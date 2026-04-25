@@ -9,6 +9,7 @@ import preferencesRouter from "./preferences";
 import dashboardRouter from "./dashboard";
 import stocksRouter from "./stocks";
 import watchlistRouter from "./watchlist";
+import onboardingRouter from "./onboarding";
 
 const router: IRouter = Router();
 
@@ -21,6 +22,7 @@ router.use(preferencesRouter);
 router.use(dashboardRouter);
 router.use(stocksRouter);
 router.use(watchlistRouter);
+router.use(onboardingRouter);
 
 export { healthRouter };
 export default router;

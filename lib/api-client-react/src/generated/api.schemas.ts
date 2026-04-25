@@ -15,6 +15,21 @@ export interface AuthUser {
   displayName?: string | null;
   hasPassword: boolean;
   googleEmail?: string | null;
+  /** Timestamp when the user finished the welcome flow; null means they have not been onboarded yet. */
+  welcomedAt?: string | null;
+}
+
+export type SampleDataResultCreated = {
+  tasks: number;
+  events: number;
+  transactions: number;
+  messages: number;
+  preferences: number;
+};
+
+export interface SampleDataResult {
+  user: AuthUser;
+  created: SampleDataResultCreated;
 }
 
 export interface AuthStatus {

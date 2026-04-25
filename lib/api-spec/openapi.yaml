@@ -166,6 +166,34 @@ paths:
         "401":
           description: Unauthorized
 
+  /auth/welcome:
+    post:
+      operationId: completeWelcome
+      tags: [auth]
+      summary: Mark the current user as having seen the welcome / onboarding screen
+      responses:
+        "200":
+          description: Updated user
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AuthUser" }
+        "401":
+          description: Unauthorized
+
+  /onboarding/sample-data:
+    post:
+      operationId: loadSampleData
+      tags: [auth]
+      summary: Seed a small set of clearly-labelled sample rows for the current user. Idempotent — repeated calls do not create duplicates.
+      responses:
+        "200":
+          description: Sample data loaded
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SampleDataResult" }
+        "401":
+          description: Unauthorized
+
   /healthz:
     get:
       operationId: healthCheck
@@ -611,6 +639,26 @@ components:
         displayName: { type: string, nullable: true }
         hasPassword: { type: boolean }
         googleEmail: { type: string, nullable: true }
+        welcomedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Timestamp when the user finished the welcome flow; null means they have not been onboarded yet.
+
+    SampleDataResult:
+      type: object
+      required: [user, created]
+      properties:
+        user: { $ref: "#/components/schemas/AuthUser" }
+        created:
+          type: object
+          required: [tasks, events, transactions, messages, preferences]
+          properties:
+            tasks: { type: integer }
+            events: { type: integer }
+            transactions: { type: integer }
+            messages: { type: integer }
+            preferences: { type: integer }
 
     AuthStatus:
       type: object

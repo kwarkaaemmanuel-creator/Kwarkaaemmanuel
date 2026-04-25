@@ -19,6 +19,12 @@ export const GetAuthStatusResponse = zod.object({
       displayName: zod.string().nullish(),
       hasPassword: zod.boolean(),
       googleEmail: zod.string().nullish(),
+      welcomedAt: zod.coerce
+        .date()
+        .nullish()
+        .describe(
+          "Timestamp when the user finished the welcome flow; null means they have not been onboarded yet.",
+        ),
     })
     .nullish(),
 });
@@ -44,6 +50,12 @@ export const LoginResponse = zod.object({
       displayName: zod.string().nullish(),
       hasPassword: zod.boolean(),
       googleEmail: zod.string().nullish(),
+      welcomedAt: zod.coerce
+        .date()
+        .nullish()
+        .describe(
+          "Timestamp when the user finished the welcome flow; null means they have not been onboarded yet.",
+        ),
     })
     .nullish(),
 });
@@ -76,6 +88,12 @@ export const LogoutResponse = zod.object({
       displayName: zod.string().nullish(),
       hasPassword: zod.boolean(),
       googleEmail: zod.string().nullish(),
+      welcomedAt: zod.coerce
+        .date()
+        .nullish()
+        .describe(
+          "Timestamp when the user finished the welcome flow; null means they have not been onboarded yet.",
+        ),
     })
     .nullish(),
 });
@@ -95,6 +113,12 @@ export const UpdateProfileResponse = zod.object({
   displayName: zod.string().nullish(),
   hasPassword: zod.boolean(),
   googleEmail: zod.string().nullish(),
+  welcomedAt: zod.coerce
+    .date()
+    .nullish()
+    .describe(
+      "Timestamp when the user finished the welcome flow; null means they have not been onboarded yet.",
+    ),
 });
 
 /**
@@ -135,6 +159,55 @@ export const DisconnectGoogleResponse = zod.object({
   displayName: zod.string().nullish(),
   hasPassword: zod.boolean(),
   googleEmail: zod.string().nullish(),
+  welcomedAt: zod.coerce
+    .date()
+    .nullish()
+    .describe(
+      "Timestamp when the user finished the welcome flow; null means they have not been onboarded yet.",
+    ),
+});
+
+/**
+ * @summary Mark the current user as having seen the welcome / onboarding screen
+ */
+export const CompleteWelcomeResponse = zod.object({
+  id: zod.number(),
+  email: zod.string(),
+  displayName: zod.string().nullish(),
+  hasPassword: zod.boolean(),
+  googleEmail: zod.string().nullish(),
+  welcomedAt: zod.coerce
+    .date()
+    .nullish()
+    .describe(
+      "Timestamp when the user finished the welcome flow; null means they have not been onboarded yet.",
+    ),
+});
+
+/**
+ * @summary Seed a small set of clearly-labelled sample rows for the current user. Idempotent — repeated calls do not create duplicates.
+ */
+export const LoadSampleDataResponse = zod.object({
+  user: zod.object({
+    id: zod.number(),
+    email: zod.string(),
+    displayName: zod.string().nullish(),
+    hasPassword: zod.boolean(),
+    googleEmail: zod.string().nullish(),
+    welcomedAt: zod.coerce
+      .date()
+      .nullish()
+      .describe(
+        "Timestamp when the user finished the welcome flow; null means they have not been onboarded yet.",
+      ),
+  }),
+  created: zod.object({
+    tasks: zod.number(),
+    events: zod.number(),
+    transactions: zod.number(),
+    messages: zod.number(),
+    preferences: zod.number(),
+  }),
 });
 
 /**

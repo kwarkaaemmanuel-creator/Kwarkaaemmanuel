@@ -22,6 +22,7 @@ export async function loadCurrentUser(
   displayName: string | null;
   passwordHash: string | null;
   googleSub: string | null;
+  welcomedAt: Date | null;
 } | null> {
   const userId = readUserIdFromCookie(req);
   if (userId === null) return null;
@@ -32,6 +33,7 @@ export async function loadCurrentUser(
       displayName: usersTable.displayName,
       passwordHash: usersTable.passwordHash,
       googleSub: usersTable.googleSub,
+      welcomedAt: usersTable.welcomedAt,
     })
     .from(usersTable)
     .where(eq(usersTable.id, userId))

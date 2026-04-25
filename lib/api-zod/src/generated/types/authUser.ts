@@ -12,4 +12,6 @@ export interface AuthUser {
   displayName?: string | null;
   hasPassword: boolean;
   googleEmail?: string | null;
+  /** Timestamp when the user finished the welcome flow; null means they have not been onboarded yet. */
+  welcomedAt?: Date | null;
 }

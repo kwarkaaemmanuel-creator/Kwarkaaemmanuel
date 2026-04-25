@@ -18,6 +18,7 @@ export const usersTable = pgTable(
     passwordHash: text("password_hash"),
     displayName: text("display_name"),
     googleSub: text("google_sub"),
+    welcomedAt: timestamp("welcomed_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

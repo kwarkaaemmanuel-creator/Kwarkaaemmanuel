@@ -7,6 +7,7 @@ declare global {
         displayName: string | null;
         passwordHash: string | null;
         googleSub: string | null;
+        welcomedAt: Date | null;
       };
     }
   }

@@ -25,6 +25,8 @@ export * from "./loginInput";
 export * from "./preference";
 export * from "./preferenceInput";
 export * from "./replyInput";
+export * from "./sampleDataResult";
+export * from "./sampleDataResultCreated";
 export * from "./sendChatMessage200";
 export * from "./setPasswordInput";
 export * from "./signupInput";

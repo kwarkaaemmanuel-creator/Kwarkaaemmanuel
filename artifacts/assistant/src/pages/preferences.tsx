@@ -3,21 +3,55 @@ import {
   useGetPreferences,
   useAddPreference,
   useDeletePreference,
+  useLoadSampleData,
   getGetPreferencesQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Plus, Trash2, Sparkles } from "lucide-react";
+import { Plus, Trash2, Sparkles, Loader2 } from "lucide-react";
 import { FullPageLoader, ErrorState } from "@/components/states";
+import { useAuth } from "@/lib/auth-context";
+import { useToast } from "@/hooks/use-toast";
 
 export default function Preferences() {
   const qc = useQueryClient();
+  const { setUser } = useAuth();
+  const { toast } = useToast();
   const { data, isLoading, error } = useGetPreferences();
   const invalidate = () =>
     qc.invalidateQueries({ queryKey: getGetPreferencesQueryKey() });
   const add = useAddPreference({ mutation: { onSuccess: invalidate } });
   const del = useDeletePreference({ mutation: { onSuccess: invalidate } });
+  const loadSample = useLoadSampleData({
+    mutation: {
+      onSuccess: (result) => {
+        setUser(result.user);
+        qc.invalidateQueries();
+        const totalCreated = Object.values(result.created).reduce(
+          (a, b) => a + b,
+          0,
+        );
+        toast({
+          title:
+            totalCreated > 0
+              ? "Sample data loaded"
+              : "Sample data already in place",
+          description:
+            totalCreated > 0
+              ? "Look for items prefixed with 'Sample:' across the app — delete them anytime."
+              : "We didn't add anything new — your sample items are still here from earlier.",
+        });
+      },
+      onError: (err) => {
+        toast({
+          title: "Couldn't load sample data",
+          description: (err as Error).message ?? "Try again in a moment.",
+          variant: "destructive",
+        });
+      },
+    },
+  });
 
   const [content, setContent] = useState("");
 
@@ -123,6 +157,40 @@ export default function Preferences() {
             preferences above.
           </div>
         )}
+
+        <div className="mt-12 pt-8 border-t border-border">
+          <h2 className="text-xs uppercase tracking-wider text-muted-foreground mb-3">
+            Just getting started?
+          </h2>
+          <div className="bg-card border border-border rounded-lg p-4 flex items-start gap-4">
+            <div className="h-10 w-10 rounded-md bg-primary/10 flex items-center justify-center shrink-0">
+              <Sparkles className="h-5 w-5 text-primary" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className="font-medium text-sm">Load sample data</div>
+              <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
+                Drop a few clearly-labelled <span className="font-medium">Sample:</span> rows
+                across tasks, your schedule, money, inbox, and preferences so you can
+                see how the app feels with real content. They're regular rows — delete
+                them whenever.
+              </p>
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => loadSample.mutate()}
+              disabled={loadSample.isPending}
+              data-testid="preferences-load-sample"
+              className="shrink-0"
+            >
+              {loadSample.isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                "Load samples"
+              )}
+            </Button>
+          </div>
+        </div>
       </div>
     </div>
   );

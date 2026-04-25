@@ -32,6 +32,7 @@ import type {
   Preference,
   PreferenceInput,
   ReplyInput,
+  SampleDataResult,
   SendChatMessage200,
   SetPasswordInput,
   SignupInput,
@@ -720,6 +721,168 @@ export const useDisconnectGoogle = <
   TContext
 > => {
   return useMutation(getDisconnectGoogleMutationOptions(options));
+};
+
+/**
+ * @summary Mark the current user as having seen the welcome / onboarding screen
+ */
+export const getCompleteWelcomeUrl = () => {
+  return `/api/auth/welcome`;
+};
+
+export const completeWelcome = async (
+  options?: RequestInit,
+): Promise<AuthUser> => {
+  return customFetch<AuthUser>(getCompleteWelcomeUrl(), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getCompleteWelcomeMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof completeWelcome>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof completeWelcome>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = ["completeWelcome"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof completeWelcome>>,
+    void
+  > = () => {
+    return completeWelcome(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CompleteWelcomeMutationResult = NonNullable<
+  Awaited<ReturnType<typeof completeWelcome>>
+>;
+
+export type CompleteWelcomeMutationError = ErrorType<void>;
+
+/**
+ * @summary Mark the current user as having seen the welcome / onboarding screen
+ */
+export const useCompleteWelcome = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof completeWelcome>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof completeWelcome>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getCompleteWelcomeMutationOptions(options));
+};
+
+/**
+ * @summary Seed a small set of clearly-labelled sample rows for the current user. Idempotent — repeated calls do not create duplicates.
+ */
+export const getLoadSampleDataUrl = () => {
+  return `/api/onboarding/sample-data`;
+};
+
+export const loadSampleData = async (
+  options?: RequestInit,
+): Promise<SampleDataResult> => {
+  return customFetch<SampleDataResult>(getLoadSampleDataUrl(), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getLoadSampleDataMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof loadSampleData>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof loadSampleData>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = ["loadSampleData"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof loadSampleData>>,
+    void
+  > = () => {
+    return loadSampleData(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type LoadSampleDataMutationResult = NonNullable<
+  Awaited<ReturnType<typeof loadSampleData>>
+>;
+
+export type LoadSampleDataMutationError = ErrorType<void>;
+
+/**
+ * @summary Seed a small set of clearly-labelled sample rows for the current user. Idempotent — repeated calls do not create duplicates.
+ */
+export const useLoadSampleData = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof loadSampleData>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof loadSampleData>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getLoadSampleDataMutationOptions(options));
 };
 
 /**

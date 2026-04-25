@@ -18,6 +18,7 @@ import Inbox from "@/pages/inbox";
 import Preferences from "@/pages/preferences";
 import Profile from "@/pages/profile";
 import { AuthProvider } from "@/lib/auth-context";
+import { WelcomeDialog } from "@/components/welcome-dialog";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -113,6 +114,7 @@ function App() {
             <Layout user={authState.user} onLogout={handleLogout}>
               <Router />
             </Layout>
+            <WelcomeDialog />
           </WouterRouter>
         </AuthProvider>
         <Toaster />
