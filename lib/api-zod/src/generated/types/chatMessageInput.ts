@@ -7,5 +7,6 @@
  */
 
 export interface ChatMessageInput {
+  /** @maxLength 4000 */
   content: string;
 }

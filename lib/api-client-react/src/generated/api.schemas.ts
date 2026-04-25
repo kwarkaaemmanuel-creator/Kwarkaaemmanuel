@@ -10,10 +10,12 @@ export interface HealthStatus {
 }
 
 export interface ChatMessageInput {
+  /** @maxLength 4000 */
   content: string;
 }
 
 export interface ReplyInput {
+  /** @maxLength 2000 */
   reply: string;
 }
 
@@ -94,6 +96,78 @@ export type Transaction = TransactionInput & {
   createdAt: string;
 };
 
+export interface WatchlistInput {
+  /** @maxLength 12 */
+  ticker: string;
+  /** @maxLength 280 */
+  notes?: string | null;
+}
+
+export type WatchlistItem = WatchlistInput & {
+  id: number;
+  addedAt: string;
+};
+
+export interface StockQuote {
+  ticker: string;
+  name?: string | null;
+  exchange?: string | null;
+  sector?: string | null;
+  industry?: string | null;
+  currency?: string | null;
+  price?: number | null;
+  previousClose?: number | null;
+  change?: number | null;
+  changePercent?: number | null;
+  marketCap?: number | null;
+  sharesOutstanding?: number | null;
+  fiftyTwoWeekHigh?: number | null;
+  fiftyTwoWeekLow?: number | null;
+  trailingPE?: number | null;
+  forwardPE?: number | null;
+  pegRatio?: number | null;
+  priceToSales?: number | null;
+  priceToBook?: number | null;
+  enterpriseToEbitda?: number | null;
+  dividendYield?: number | null;
+  beta?: number | null;
+  revenueGrowth?: number | null;
+  earningsGrowth?: number | null;
+  grossMargin?: number | null;
+  operatingMargin?: number | null;
+  profitMargin?: number | null;
+  returnOnEquity?: number | null;
+  debtToEquity?: number | null;
+  freeCashflow?: number | null;
+  fcfYield?: number | null;
+  summary?: string | null;
+  website?: string | null;
+  asOf: string;
+}
+
+export interface StockHistoryPoint {
+  date: string;
+  close: number;
+  sma50?: number | null;
+  sma200?: number | null;
+}
+
+export interface StockHistory {
+  ticker: string;
+  points: StockHistoryPoint[];
+  asOf: string;
+}
+
+export interface StockAnalysis {
+  ticker: string;
+  headline?: string | null;
+  bullCase: string;
+  bearCase: string;
+  risks: string;
+  disclaimer: string;
+  asOf: string;
+}
+
 export type InboxMessageChannel =
   (typeof InboxMessageChannel)[keyof typeof InboxMessageChannel];
 
@@ -149,6 +223,22 @@ export interface DashboardSummary {
   recentTransactions: Transaction[];
   nextEvent: Event | null;
 }
+
+export type GetAuthStatus200 = {
+  authenticated: boolean;
+};
+
+export type LoginBody = {
+  password: string;
+};
+
+export type Login200 = {
+  authenticated: boolean;
+};
+
+export type Logout200 = {
+  authenticated: boolean;
+};
 
 export type SendChatMessage200 = {
   user: ChatMessage;

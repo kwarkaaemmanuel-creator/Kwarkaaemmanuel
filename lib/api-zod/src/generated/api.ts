@@ -8,6 +8,31 @@
 import * as zod from "zod";
 
 /**
+ * @summary Check whether the current session is authenticated
+ */
+export const GetAuthStatusResponse = zod.object({
+  authenticated: zod.boolean(),
+});
+
+/**
+ * @summary Start a session by providing the app password
+ */
+export const LoginBody = zod.object({
+  password: zod.string(),
+});
+
+export const LoginResponse = zod.object({
+  authenticated: zod.boolean(),
+});
+
+/**
+ * @summary End the current session
+ */
+export const LogoutResponse = zod.object({
+  authenticated: zod.boolean(),
+});
+
+/**
  * @summary Health check
  */
 export const HealthCheckResponse = zod.object({
@@ -28,8 +53,10 @@ export const ListChatMessagesResponse = zod.array(ListChatMessagesResponseItem);
 /**
  * @summary Send a message to the AI assistant
  */
+export const sendChatMessageBodyContentMax = 4000;
+
 export const SendChatMessageBody = zod.object({
-  content: zod.string().max(4000),
+  content: zod.string().max(sendChatMessageBodyContentMax),
 });
 
 export const SendChatMessageResponse = zod.object({
@@ -227,8 +254,10 @@ export const SendReplyParams = zod.object({
   id: zod.coerce.number(),
 });
 
+export const sendReplyBodyReplyMax = 2000;
+
 export const SendReplyBody = zod.object({
-  reply: zod.string().max(2000),
+  reply: zod.string().max(sendReplyBodyReplyMax),
 });
 
 export const SendReplyResponse = zod.object({
@@ -260,6 +289,120 @@ export const AddPreferenceBody = zod.object({
 });
 
 export const DeletePreferenceParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+/**
+ * @summary Get current quote and key statistics for a ticker
+ */
+export const GetStockQuoteParams = zod.object({
+  ticker: zod.coerce.string(),
+});
+
+export const GetStockQuoteResponse = zod.object({
+  ticker: zod.string(),
+  name: zod.string().nullish(),
+  exchange: zod.string().nullish(),
+  sector: zod.string().nullish(),
+  industry: zod.string().nullish(),
+  currency: zod.string().nullish(),
+  price: zod.number().nullish(),
+  previousClose: zod.number().nullish(),
+  change: zod.number().nullish(),
+  changePercent: zod.number().nullish(),
+  marketCap: zod.number().nullish(),
+  sharesOutstanding: zod.number().nullish(),
+  fiftyTwoWeekHigh: zod.number().nullish(),
+  fiftyTwoWeekLow: zod.number().nullish(),
+  trailingPE: zod.number().nullish(),
+  forwardPE: zod.number().nullish(),
+  pegRatio: zod.number().nullish(),
+  priceToSales: zod.number().nullish(),
+  priceToBook: zod.number().nullish(),
+  enterpriseToEbitda: zod.number().nullish(),
+  dividendYield: zod.number().nullish(),
+  beta: zod.number().nullish(),
+  revenueGrowth: zod.number().nullish(),
+  earningsGrowth: zod.number().nullish(),
+  grossMargin: zod.number().nullish(),
+  operatingMargin: zod.number().nullish(),
+  profitMargin: zod.number().nullish(),
+  returnOnEquity: zod.number().nullish(),
+  debtToEquity: zod.number().nullish(),
+  freeCashflow: zod.number().nullish(),
+  fcfYield: zod.number().nullish(),
+  summary: zod.string().nullish(),
+  website: zod.string().nullish(),
+  asOf: zod.coerce.date(),
+});
+
+/**
+ * @summary Get one year of daily closing prices with 50/200 SMAs
+ */
+export const GetStockHistoryParams = zod.object({
+  ticker: zod.coerce.string(),
+});
+
+export const GetStockHistoryResponse = zod.object({
+  ticker: zod.string(),
+  points: zod.array(
+    zod.object({
+      date: zod.coerce.date(),
+      close: zod.number(),
+      sma50: zod.number().nullish(),
+      sma200: zod.number().nullish(),
+    }),
+  ),
+  asOf: zod.coerce.date(),
+});
+
+/**
+ * @summary AI-written informational summary (bull case, bear case, key risks)
+ */
+export const GetStockAnalysisParams = zod.object({
+  ticker: zod.coerce.string(),
+});
+
+export const GetStockAnalysisResponse = zod.object({
+  ticker: zod.string(),
+  headline: zod.string().nullish(),
+  bullCase: zod.string(),
+  bearCase: zod.string(),
+  risks: zod.string(),
+  disclaimer: zod.string(),
+  asOf: zod.coerce.date(),
+});
+
+/**
+ * @summary List saved tickers
+ */
+export const listWatchlistResponseOneTickerMax = 12;
+
+export const listWatchlistResponseOneNotesMax = 280;
+
+export const ListWatchlistResponseItem = zod
+  .object({
+    ticker: zod.string().max(listWatchlistResponseOneTickerMax),
+    notes: zod.string().max(listWatchlistResponseOneNotesMax).nullish(),
+  })
+  .and(
+    zod.object({
+      id: zod.number(),
+      addedAt: zod.coerce.date(),
+    }),
+  );
+export const ListWatchlistResponse = zod.array(ListWatchlistResponseItem);
+
+export const addWatchlistItemBodyTickerMax = 12;
+
+export const addWatchlistItemBodyNotesMax = 280;
+
+export const AddWatchlistItemBody = zod.object({
+  ticker: zod.string().max(addWatchlistItemBodyTickerMax),
+  notes: zod.string().max(addWatchlistItemBodyNotesMax).nullish(),
+});
+
+export const DeleteWatchlistItemParams = zod.object({
   id: zod.coerce.number(),
 });
 

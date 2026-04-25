@@ -1,0 +1,309 @@
+import YahooFinance from "yahoo-finance2";
+
+const yahooFinance = new YahooFinance({
+  suppressNotices: ["yahooSurvey", "ripHistorical"],
+});
+
+const QUOTE_TTL_MS = 10 * 60 * 1000;
+const HISTORY_TTL_MS = 30 * 60 * 1000;
+const MAX_CACHE_ENTRIES = 200;
+
+type CacheEntry<T> = { value: T; expiresAt: number };
+
+class LRUCache<T> {
+  private map = new Map<string, CacheEntry<T>>();
+  constructor(private max: number) {}
+  get(key: string): T | undefined {
+    const entry = this.map.get(key);
+    if (!entry) return undefined;
+    if (entry.expiresAt <= Date.now()) {
+      this.map.delete(key);
+      return undefined;
+    }
+    this.map.delete(key);
+    this.map.set(key, entry);
+    return entry.value;
+  }
+  set(key: string, value: T, ttlMs: number): void {
+    if (this.map.has(key)) this.map.delete(key);
+    this.map.set(key, { value, expiresAt: Date.now() + ttlMs });
+    while (this.map.size > this.max) {
+      const oldest = this.map.keys().next().value;
+      if (oldest === undefined) break;
+      this.map.delete(oldest);
+    }
+  }
+}
+
+const quoteCache = new LRUCache<StockQuoteData>(MAX_CACHE_ENTRIES);
+const historyCache = new LRUCache<StockHistoryData>(MAX_CACHE_ENTRIES);
+
+const TICKER_RE = /^[A-Z][A-Z0-9.\-]{0,11}$/;
+export function validateTicker(raw: string): string | null {
+  const t = raw.trim().toUpperCase();
+  if (!TICKER_RE.test(t)) return null;
+  return t;
+}
+
+export class TickerNotFoundError extends Error {
+  constructor(ticker: string) {
+    super(`Ticker not found: ${ticker}`);
+    this.name = "TickerNotFoundError";
+  }
+}
+
+export type StockQuoteData = {
+  ticker: string;
+  name: string | null;
+  exchange: string | null;
+  sector: string | null;
+  industry: string | null;
+  currency: string | null;
+  price: number | null;
+  previousClose: number | null;
+  change: number | null;
+  changePercent: number | null;
+  marketCap: number | null;
+  sharesOutstanding: number | null;
+  fiftyTwoWeekHigh: number | null;
+  fiftyTwoWeekLow: number | null;
+  trailingPE: number | null;
+  forwardPE: number | null;
+  pegRatio: number | null;
+  priceToSales: number | null;
+  priceToBook: number | null;
+  enterpriseToEbitda: number | null;
+  dividendYield: number | null;
+  beta: number | null;
+  revenueGrowth: number | null;
+  earningsGrowth: number | null;
+  grossMargin: number | null;
+  operatingMargin: number | null;
+  profitMargin: number | null;
+  returnOnEquity: number | null;
+  debtToEquity: number | null;
+  freeCashflow: number | null;
+  fcfYield: number | null;
+  summary: string | null;
+  website: string | null;
+  asOf: Date;
+};
+
+export type StockHistoryPointData = {
+  date: Date;
+  close: number;
+  sma50: number | null;
+  sma200: number | null;
+};
+
+export type StockHistoryData = {
+  ticker: string;
+  points: StockHistoryPointData[];
+  asOf: Date;
+};
+
+const num = (v: unknown): number | null => {
+  if (v === null || v === undefined) return null;
+  const n = typeof v === "number" ? v : Number(v);
+  if (!Number.isFinite(n)) return null;
+  return n;
+};
+
+function normalizeTicker(input: string): string {
+  const valid = validateTicker(input);
+  if (valid) return valid;
+  return input.trim().toUpperCase().slice(0, 12);
+}
+
+async function withRetry<T>(fn: () => Promise<T>, retries = 1): Promise<T> {
+  let lastErr: unknown;
+  for (let i = 0; i <= retries; i++) {
+    try {
+      return await fn();
+    } catch (err) {
+      lastErr = err;
+      if (i < retries) await new Promise((r) => setTimeout(r, 250));
+    }
+  }
+  throw lastErr;
+}
+
+export async function fetchQuote(rawTicker: string): Promise<StockQuoteData> {
+  const ticker = normalizeTicker(rawTicker);
+  if (!ticker) throw new TickerNotFoundError(rawTicker);
+
+  const cached = quoteCache.get(ticker);
+  if (cached) return cached;
+
+  let summary: Awaited<ReturnType<typeof yahooFinance.quoteSummary>>;
+  try {
+    summary = await withRetry(() =>
+      yahooFinance.quoteSummary(ticker, {
+        modules: [
+          "price",
+          "summaryDetail",
+          "defaultKeyStatistics",
+          "financialData",
+          "summaryProfile",
+          "assetProfile",
+        ],
+      }),
+    );
+  } catch (err) {
+    const msg = (err as Error)?.message ?? "";
+    if (/not found|invalid|no data/i.test(msg)) {
+      throw new TickerNotFoundError(rawTicker);
+    }
+    throw err;
+  }
+
+  const price = summary.price ?? {};
+  const detail = summary.summaryDetail ?? {};
+  const stats = summary.defaultKeyStatistics ?? {};
+  const fin = summary.financialData ?? {};
+  const profile = summary.summaryProfile ?? summary.assetProfile ?? {};
+
+  const currentPrice =
+    num(price.regularMarketPrice) ?? num(fin.currentPrice);
+  const prevClose = num(price.regularMarketPreviousClose);
+  const change =
+    currentPrice !== null && prevClose !== null
+      ? currentPrice - prevClose
+      : null;
+  const changePercent =
+    change !== null && prevClose !== null && prevClose !== 0
+      ? (change / prevClose) * 100
+      : null;
+
+  const marketCap = num(price.marketCap) ?? num(summary.price?.marketCap);
+  const fcf = num(fin.freeCashflow);
+  const fcfYield =
+    fcf !== null && marketCap !== null && marketCap > 0
+      ? (fcf / marketCap) * 100
+      : null;
+
+  const data: StockQuoteData = {
+    ticker,
+    name:
+      (price.longName as string | undefined) ??
+      (price.shortName as string | undefined) ??
+      ticker,
+    exchange: (price.exchangeName as string | undefined) ?? null,
+    sector: (profile as { sector?: string }).sector ?? null,
+    industry: (profile as { industry?: string }).industry ?? null,
+    currency: (price.currency as string | undefined) ?? null,
+    price: currentPrice,
+    previousClose: prevClose,
+    change,
+    changePercent,
+    marketCap,
+    sharesOutstanding: num(stats.sharesOutstanding),
+    fiftyTwoWeekHigh: num(detail.fiftyTwoWeekHigh),
+    fiftyTwoWeekLow: num(detail.fiftyTwoWeekLow),
+    trailingPE: num(detail.trailingPE) ?? num(summary.price?.trailingPE),
+    forwardPE: num(detail.forwardPE) ?? num(stats.forwardPE),
+    pegRatio: num(stats.pegRatio),
+    priceToSales: num(detail.priceToSalesTrailing12Months),
+    priceToBook: num(stats.priceToBook),
+    enterpriseToEbitda: num(stats.enterpriseToEbitda),
+    dividendYield:
+      num(detail.dividendYield) !== null
+        ? (num(detail.dividendYield) as number) * 100
+        : null,
+    beta: num(detail.beta) ?? num(stats.beta),
+    revenueGrowth:
+      num(fin.revenueGrowth) !== null
+        ? (num(fin.revenueGrowth) as number) * 100
+        : null,
+    earningsGrowth:
+      num(fin.earningsGrowth) !== null
+        ? (num(fin.earningsGrowth) as number) * 100
+        : null,
+    grossMargin:
+      num(fin.grossMargins) !== null
+        ? (num(fin.grossMargins) as number) * 100
+        : null,
+    operatingMargin:
+      num(fin.operatingMargins) !== null
+        ? (num(fin.operatingMargins) as number) * 100
+        : null,
+    profitMargin:
+      num(fin.profitMargins) !== null
+        ? (num(fin.profitMargins) as number) * 100
+        : null,
+    returnOnEquity:
+      num(fin.returnOnEquity) !== null
+        ? (num(fin.returnOnEquity) as number) * 100
+        : null,
+    debtToEquity: num(fin.debtToEquity),
+    freeCashflow: fcf,
+    fcfYield,
+    summary: (profile as { longBusinessSummary?: string }).longBusinessSummary ?? null,
+    website: (profile as { website?: string }).website ?? null,
+    asOf: new Date(),
+  };
+
+  quoteCache.set(ticker, data, QUOTE_TTL_MS);
+  return data;
+}
+
+function rollingMean(values: (number | null)[], window: number, idx: number): number | null {
+  if (idx + 1 < window) return null;
+  let sum = 0;
+  for (let i = idx - window + 1; i <= idx; i++) {
+    const v = values[i];
+    if (v === null || v === undefined) return null;
+    sum += v;
+  }
+  return sum / window;
+}
+
+export async function fetchHistory(rawTicker: string): Promise<StockHistoryData> {
+  const ticker = normalizeTicker(rawTicker);
+  if (!ticker) throw new TickerNotFoundError(rawTicker);
+
+  const cached = historyCache.get(ticker);
+  if (cached) return cached;
+
+  const period2 = new Date();
+  const period1 = new Date();
+  period1.setFullYear(period1.getFullYear() - 1);
+  period1.setDate(period1.getDate() - 14);
+
+  let rows: Awaited<ReturnType<typeof yahooFinance.historical>>;
+  try {
+    rows = await withRetry(() =>
+      yahooFinance.historical(ticker, {
+        period1,
+        period2,
+        interval: "1d",
+      }),
+    );
+  } catch (err) {
+    const msg = (err as Error)?.message ?? "";
+    if (/not found|invalid|no data/i.test(msg)) {
+      throw new TickerNotFoundError(rawTicker);
+    }
+    throw err;
+  }
+
+  if (!rows || rows.length === 0) throw new TickerNotFoundError(rawTicker);
+
+  const sorted = rows
+    .filter((r) => r.close !== null && r.close !== undefined)
+    .sort((a, b) => a.date.getTime() - b.date.getTime());
+  const closes = sorted.map((r) => r.close as number);
+  const points: StockHistoryPointData[] = sorted.map((r, i) => ({
+    date: r.date,
+    close: r.close as number,
+    sma50: rollingMean(closes, 50, i),
+    sma200: rollingMean(closes, 200, i),
+  }));
+
+  const data: StockHistoryData = { ticker, points, asOf: new Date() };
+  historyCache.set(ticker, data, HISTORY_TTL_MS);
+  return data;
+}
+
+export const STOCK_DISCLAIMER =
+  "This is informational only and not investment advice, a recommendation, or a solicitation to buy, sell, or hold any security. Consult a licensed financial advisor before making investment decisions.";

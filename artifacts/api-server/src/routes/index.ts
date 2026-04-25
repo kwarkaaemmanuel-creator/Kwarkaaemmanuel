@@ -7,6 +7,8 @@ import transactionsRouter from "./transactions";
 import messagesRouter from "./messages";
 import preferencesRouter from "./preferences";
 import dashboardRouter from "./dashboard";
+import stocksRouter from "./stocks";
+import watchlistRouter from "./watchlist";
 
 const router: IRouter = Router();
 
@@ -17,6 +19,8 @@ router.use(transactionsRouter);
 router.use(messagesRouter);
 router.use(preferencesRouter);
 router.use(dashboardRouter);
+router.use(stocksRouter);
+router.use(watchlistRouter);
 
 export { healthRouter };
 export default router;

@@ -7,5 +7,6 @@
  */
 
 export interface ReplyInput {
+  /** @maxLength 2000 */
   reply: string;
 }

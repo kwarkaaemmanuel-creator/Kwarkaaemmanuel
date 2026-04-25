@@ -22,17 +22,26 @@ import type {
   DashboardSummary,
   Event,
   EventInput,
+  GetAuthStatus200,
   GetDailyBriefing200,
   HealthStatus,
   InboxMessage,
+  Login200,
+  LoginBody,
+  Logout200,
   Preference,
   PreferenceInput,
   ReplyInput,
   SendChatMessage200,
+  StockAnalysis,
+  StockHistory,
+  StockQuote,
   Task,
   TaskInput,
   Transaction,
   TransactionInput,
+  WatchlistInput,
+  WatchlistItem,
 } from "./api.schemas";
 
 import { customFetch } from "../custom-fetch";
@@ -43,6 +52,246 @@ type AwaitedInput<T> = PromiseLike<T> | T;
 type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+/**
+ * @summary Check whether the current session is authenticated
+ */
+export const getGetAuthStatusUrl = () => {
+  return `/api/auth/status`;
+};
+
+export const getAuthStatus = async (
+  options?: RequestInit,
+): Promise<GetAuthStatus200> => {
+  return customFetch<GetAuthStatus200>(getGetAuthStatusUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetAuthStatusQueryKey = () => {
+  return [`/api/auth/status`] as const;
+};
+
+export const getGetAuthStatusQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAuthStatus>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getAuthStatus>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetAuthStatusQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getAuthStatus>>> = ({
+    signal,
+  }) => getAuthStatus({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getAuthStatus>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetAuthStatusQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getAuthStatus>>
+>;
+export type GetAuthStatusQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Check whether the current session is authenticated
+ */
+
+export function useGetAuthStatus<
+  TData = Awaited<ReturnType<typeof getAuthStatus>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getAuthStatus>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetAuthStatusQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Start a session by providing the app password
+ */
+export const getLoginUrl = () => {
+  return `/api/auth/login`;
+};
+
+export const login = async (
+  loginBody: LoginBody,
+  options?: RequestInit,
+): Promise<Login200> => {
+  return customFetch<Login200>(getLoginUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(loginBody),
+  });
+};
+
+export const getLoginMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof login>>,
+    TError,
+    { data: BodyType<LoginBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof login>>,
+  TError,
+  { data: BodyType<LoginBody> },
+  TContext
+> => {
+  const mutationKey = ["login"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof login>>,
+    { data: BodyType<LoginBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return login(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type LoginMutationResult = NonNullable<
+  Awaited<ReturnType<typeof login>>
+>;
+export type LoginMutationBody = BodyType<LoginBody>;
+export type LoginMutationError = ErrorType<void>;
+
+/**
+ * @summary Start a session by providing the app password
+ */
+export const useLogin = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof login>>,
+    TError,
+    { data: BodyType<LoginBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof login>>,
+  TError,
+  { data: BodyType<LoginBody> },
+  TContext
+> => {
+  return useMutation(getLoginMutationOptions(options));
+};
+
+/**
+ * @summary End the current session
+ */
+export const getLogoutUrl = () => {
+  return `/api/auth/logout`;
+};
+
+export const logout = async (options?: RequestInit): Promise<Logout200> => {
+  return customFetch<Logout200>(getLogoutUrl(), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getLogoutMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof logout>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof logout>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = ["logout"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof logout>>,
+    void
+  > = () => {
+    return logout(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type LogoutMutationResult = NonNullable<
+  Awaited<ReturnType<typeof logout>>
+>;
+
+export type LogoutMutationError = ErrorType<unknown>;
+
+/**
+ * @summary End the current session
+ */
+export const useLogout = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof logout>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof logout>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getLogoutMutationOptions(options));
+};
 
 /**
  * @summary Health check
@@ -1665,6 +1914,501 @@ export const useDeletePreference = <
   TContext
 > => {
   return useMutation(getDeletePreferenceMutationOptions(options));
+};
+
+/**
+ * @summary Get current quote and key statistics for a ticker
+ */
+export const getGetStockQuoteUrl = (ticker: string) => {
+  return `/api/stocks/${ticker}/quote`;
+};
+
+export const getStockQuote = async (
+  ticker: string,
+  options?: RequestInit,
+): Promise<StockQuote> => {
+  return customFetch<StockQuote>(getGetStockQuoteUrl(ticker), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetStockQuoteQueryKey = (ticker: string) => {
+  return [`/api/stocks/${ticker}/quote`] as const;
+};
+
+export const getGetStockQuoteQueryOptions = <
+  TData = Awaited<ReturnType<typeof getStockQuote>>,
+  TError = ErrorType<void>,
+>(
+  ticker: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getStockQuote>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetStockQuoteQueryKey(ticker);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getStockQuote>>> = ({
+    signal,
+  }) => getStockQuote(ticker, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!ticker,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getStockQuote>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetStockQuoteQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getStockQuote>>
+>;
+export type GetStockQuoteQueryError = ErrorType<void>;
+
+/**
+ * @summary Get current quote and key statistics for a ticker
+ */
+
+export function useGetStockQuote<
+  TData = Awaited<ReturnType<typeof getStockQuote>>,
+  TError = ErrorType<void>,
+>(
+  ticker: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getStockQuote>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetStockQuoteQueryOptions(ticker, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Get one year of daily closing prices with 50/200 SMAs
+ */
+export const getGetStockHistoryUrl = (ticker: string) => {
+  return `/api/stocks/${ticker}/history`;
+};
+
+export const getStockHistory = async (
+  ticker: string,
+  options?: RequestInit,
+): Promise<StockHistory> => {
+  return customFetch<StockHistory>(getGetStockHistoryUrl(ticker), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetStockHistoryQueryKey = (ticker: string) => {
+  return [`/api/stocks/${ticker}/history`] as const;
+};
+
+export const getGetStockHistoryQueryOptions = <
+  TData = Awaited<ReturnType<typeof getStockHistory>>,
+  TError = ErrorType<void>,
+>(
+  ticker: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getStockHistory>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetStockHistoryQueryKey(ticker);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getStockHistory>>> = ({
+    signal,
+  }) => getStockHistory(ticker, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!ticker,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getStockHistory>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetStockHistoryQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getStockHistory>>
+>;
+export type GetStockHistoryQueryError = ErrorType<void>;
+
+/**
+ * @summary Get one year of daily closing prices with 50/200 SMAs
+ */
+
+export function useGetStockHistory<
+  TData = Awaited<ReturnType<typeof getStockHistory>>,
+  TError = ErrorType<void>,
+>(
+  ticker: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getStockHistory>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetStockHistoryQueryOptions(ticker, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary AI-written informational summary (bull case, bear case, key risks)
+ */
+export const getGetStockAnalysisUrl = (ticker: string) => {
+  return `/api/stocks/${ticker}/analysis`;
+};
+
+export const getStockAnalysis = async (
+  ticker: string,
+  options?: RequestInit,
+): Promise<StockAnalysis> => {
+  return customFetch<StockAnalysis>(getGetStockAnalysisUrl(ticker), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetStockAnalysisQueryKey = (ticker: string) => {
+  return [`/api/stocks/${ticker}/analysis`] as const;
+};
+
+export const getGetStockAnalysisQueryOptions = <
+  TData = Awaited<ReturnType<typeof getStockAnalysis>>,
+  TError = ErrorType<void>,
+>(
+  ticker: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getStockAnalysis>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetStockAnalysisQueryKey(ticker);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getStockAnalysis>>
+  > = ({ signal }) => getStockAnalysis(ticker, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!ticker,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getStockAnalysis>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetStockAnalysisQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getStockAnalysis>>
+>;
+export type GetStockAnalysisQueryError = ErrorType<void>;
+
+/**
+ * @summary AI-written informational summary (bull case, bear case, key risks)
+ */
+
+export function useGetStockAnalysis<
+  TData = Awaited<ReturnType<typeof getStockAnalysis>>,
+  TError = ErrorType<void>,
+>(
+  ticker: string,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getStockAnalysis>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetStockAnalysisQueryOptions(ticker, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary List saved tickers
+ */
+export const getListWatchlistUrl = () => {
+  return `/api/watchlist`;
+};
+
+export const listWatchlist = async (
+  options?: RequestInit,
+): Promise<WatchlistItem[]> => {
+  return customFetch<WatchlistItem[]>(getListWatchlistUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListWatchlistQueryKey = () => {
+  return [`/api/watchlist`] as const;
+};
+
+export const getListWatchlistQueryOptions = <
+  TData = Awaited<ReturnType<typeof listWatchlist>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listWatchlist>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListWatchlistQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listWatchlist>>> = ({
+    signal,
+  }) => listWatchlist({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listWatchlist>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListWatchlistQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listWatchlist>>
+>;
+export type ListWatchlistQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List saved tickers
+ */
+
+export function useListWatchlist<
+  TData = Awaited<ReturnType<typeof listWatchlist>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listWatchlist>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListWatchlistQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+export const getAddWatchlistItemUrl = () => {
+  return `/api/watchlist`;
+};
+
+export const addWatchlistItem = async (
+  watchlistInput: WatchlistInput,
+  options?: RequestInit,
+): Promise<WatchlistItem> => {
+  return customFetch<WatchlistItem>(getAddWatchlistItemUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(watchlistInput),
+  });
+};
+
+export const getAddWatchlistItemMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof addWatchlistItem>>,
+    TError,
+    { data: BodyType<WatchlistInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof addWatchlistItem>>,
+  TError,
+  { data: BodyType<WatchlistInput> },
+  TContext
+> => {
+  const mutationKey = ["addWatchlistItem"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof addWatchlistItem>>,
+    { data: BodyType<WatchlistInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return addWatchlistItem(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AddWatchlistItemMutationResult = NonNullable<
+  Awaited<ReturnType<typeof addWatchlistItem>>
+>;
+export type AddWatchlistItemMutationBody = BodyType<WatchlistInput>;
+export type AddWatchlistItemMutationError = ErrorType<unknown>;
+
+export const useAddWatchlistItem = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof addWatchlistItem>>,
+    TError,
+    { data: BodyType<WatchlistInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof addWatchlistItem>>,
+  TError,
+  { data: BodyType<WatchlistInput> },
+  TContext
+> => {
+  return useMutation(getAddWatchlistItemMutationOptions(options));
+};
+
+export const getDeleteWatchlistItemUrl = (id: number) => {
+  return `/api/watchlist/${id}`;
+};
+
+export const deleteWatchlistItem = async (
+  id: number,
+  options?: RequestInit,
+): Promise<void> => {
+  return customFetch<void>(getDeleteWatchlistItemUrl(id), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteWatchlistItemMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteWatchlistItem>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteWatchlistItem>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["deleteWatchlistItem"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteWatchlistItem>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteWatchlistItem(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteWatchlistItemMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteWatchlistItem>>
+>;
+
+export type DeleteWatchlistItemMutationError = ErrorType<unknown>;
+
+export const useDeleteWatchlistItem = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteWatchlistItem>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof deleteWatchlistItem>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getDeleteWatchlistItemMutationOptions(options));
 };
 
 /**

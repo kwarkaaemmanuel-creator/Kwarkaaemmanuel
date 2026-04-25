@@ -12,6 +12,7 @@ import Chat from "@/pages/chat";
 import Schedule from "@/pages/schedule";
 import Tasks from "@/pages/tasks";
 import Money from "@/pages/money";
+import Stocks from "@/pages/stocks";
 import Inbox from "@/pages/inbox";
 import Preferences from "@/pages/preferences";
 
@@ -35,6 +36,7 @@ function Router() {
         <Route path="/schedule" component={Schedule} />
         <Route path="/tasks" component={Tasks} />
         <Route path="/money" component={Money} />
+        <Route path="/stocks" component={Stocks} />
         <Route path="/inbox" component={Inbox} />
         <Route path="/preferences" component={Preferences} />
         <Route component={NotFound} />

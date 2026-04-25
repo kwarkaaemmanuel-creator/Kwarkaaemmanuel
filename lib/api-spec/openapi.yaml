@@ -18,6 +18,8 @@ tags:
   - name: messages
   - name: preferences
   - name: dashboard
+  - name: stocks
+  - name: watchlist
 paths:
   /auth/status:
     get:
@@ -367,6 +369,102 @@ paths:
       responses:
         "204": { description: Deleted }
 
+  /stocks/{ticker}/quote:
+    parameters:
+      - in: path
+        name: ticker
+        required: true
+        schema: { type: string }
+    get:
+      operationId: getStockQuote
+      tags: [stocks]
+      summary: Get current quote and key statistics for a ticker
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StockQuote" }
+        "404":
+          description: Ticker not found
+
+  /stocks/{ticker}/history:
+    parameters:
+      - in: path
+        name: ticker
+        required: true
+        schema: { type: string }
+    get:
+      operationId: getStockHistory
+      tags: [stocks]
+      summary: Get one year of daily closing prices with 50/200 SMAs
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StockHistory" }
+        "404":
+          description: Ticker not found
+
+  /stocks/{ticker}/analysis:
+    parameters:
+      - in: path
+        name: ticker
+        required: true
+        schema: { type: string }
+    get:
+      operationId: getStockAnalysis
+      tags: [stocks]
+      summary: AI-written informational summary (bull case, bear case, key risks)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StockAnalysis" }
+        "404":
+          description: Ticker not found
+
+  /watchlist:
+    get:
+      operationId: listWatchlist
+      tags: [watchlist]
+      summary: List saved tickers
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/WatchlistItem" }
+    post:
+      operationId: addWatchlistItem
+      tags: [watchlist]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WatchlistInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WatchlistItem" }
+  /watchlist/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: integer }
+    delete:
+      operationId: deleteWatchlistItem
+      tags: [watchlist]
+      responses:
+        "204": { description: Deleted }
+
   /dashboard/summary:
     get:
       operationId: getDashboardSummary
@@ -485,6 +583,91 @@ components:
           properties:
             id: { type: integer }
             createdAt: { type: string, format: date-time }
+
+    WatchlistInput:
+      type: object
+      required: [ticker]
+      properties:
+        ticker: { type: string, maxLength: 12 }
+        notes: { type: string, nullable: true, maxLength: 280 }
+    WatchlistItem:
+      allOf:
+        - $ref: "#/components/schemas/WatchlistInput"
+        - type: object
+          required: [id, addedAt]
+          properties:
+            id: { type: integer }
+            addedAt: { type: string, format: date-time }
+
+    StockQuote:
+      type: object
+      required: [ticker, asOf]
+      properties:
+        ticker: { type: string }
+        name: { type: string, nullable: true }
+        exchange: { type: string, nullable: true }
+        sector: { type: string, nullable: true }
+        industry: { type: string, nullable: true }
+        currency: { type: string, nullable: true }
+        price: { type: number, nullable: true }
+        previousClose: { type: number, nullable: true }
+        change: { type: number, nullable: true }
+        changePercent: { type: number, nullable: true }
+        marketCap: { type: number, nullable: true }
+        sharesOutstanding: { type: number, nullable: true }
+        fiftyTwoWeekHigh: { type: number, nullable: true }
+        fiftyTwoWeekLow: { type: number, nullable: true }
+        trailingPE: { type: number, nullable: true }
+        forwardPE: { type: number, nullable: true }
+        pegRatio: { type: number, nullable: true }
+        priceToSales: { type: number, nullable: true }
+        priceToBook: { type: number, nullable: true }
+        enterpriseToEbitda: { type: number, nullable: true }
+        dividendYield: { type: number, nullable: true }
+        beta: { type: number, nullable: true }
+        revenueGrowth: { type: number, nullable: true }
+        earningsGrowth: { type: number, nullable: true }
+        grossMargin: { type: number, nullable: true }
+        operatingMargin: { type: number, nullable: true }
+        profitMargin: { type: number, nullable: true }
+        returnOnEquity: { type: number, nullable: true }
+        debtToEquity: { type: number, nullable: true }
+        freeCashflow: { type: number, nullable: true }
+        fcfYield: { type: number, nullable: true }
+        summary: { type: string, nullable: true }
+        website: { type: string, nullable: true }
+        asOf: { type: string, format: date-time }
+
+    StockHistoryPoint:
+      type: object
+      required: [date, close]
+      properties:
+        date: { type: string, format: date-time }
+        close: { type: number }
+        sma50: { type: number, nullable: true }
+        sma200: { type: number, nullable: true }
+
+    StockHistory:
+      type: object
+      required: [ticker, points, asOf]
+      properties:
+        ticker: { type: string }
+        points:
+          type: array
+          items: { $ref: "#/components/schemas/StockHistoryPoint" }
+        asOf: { type: string, format: date-time }
+
+    StockAnalysis:
+      type: object
+      required: [ticker, bullCase, bearCase, risks, disclaimer, asOf]
+      properties:
+        ticker: { type: string }
+        headline: { type: string, nullable: true }
+        bullCase: { type: string }
+        bearCase: { type: string }
+        risks: { type: string }
+        disclaimer: { type: string }
+        asOf: { type: string, format: date-time }
 
     InboxMessage:
       type: object

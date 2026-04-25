@@ -5,6 +5,7 @@ import {
   timestamp,
   boolean,
   doublePrecision,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 
 export const chatMessagesTable = pgTable("chat_messages", {
@@ -74,3 +75,18 @@ export const preferencesTable = pgTable("preferences", {
     .notNull()
     .defaultNow(),
 });
+
+export const watchlistTable = pgTable(
+  "watchlist",
+  {
+    id: serial("id").primaryKey(),
+    ticker: text("ticker").notNull(),
+    notes: text("notes"),
+    addedAt: timestamp("added_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => ({
+    tickerUnique: uniqueIndex("watchlist_ticker_unique").on(table.ticker),
+  }),
+);

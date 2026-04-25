@@ -1,0 +1,552 @@
+import { useState, useMemo } from "react";
+import {
+  useGetStockQuote,
+  useGetStockHistory,
+  useGetStockAnalysis,
+  useListWatchlist,
+  useAddWatchlistItem,
+  useDeleteWatchlistItem,
+  getListWatchlistQueryKey,
+} from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { ErrorState } from "@/components/states";
+import {
+  LineChart,
+  Line,
+  XAxis,
+  YAxis,
+  Tooltip,
+  ResponsiveContainer,
+  CartesianGrid,
+  Legend,
+} from "recharts";
+import {
+  AlertTriangle,
+  ArrowDownRight,
+  ArrowUpRight,
+  Loader2,
+  Plus,
+  RefreshCw,
+  Search,
+  Star,
+  Trash2,
+  TrendingUp,
+} from "lucide-react";
+import { format } from "date-fns";
+
+const fmtMoney = (n: number | null | undefined): string => {
+  if (n === null || n === undefined || !Number.isFinite(n)) return "N/A";
+  if (Math.abs(n) >= 1e12) return `$${(n / 1e12).toFixed(2)}T`;
+  if (Math.abs(n) >= 1e9) return `$${(n / 1e9).toFixed(2)}B`;
+  if (Math.abs(n) >= 1e6) return `$${(n / 1e6).toFixed(2)}M`;
+  return `$${n.toFixed(2)}`;
+};
+const fmtPrice = (n: number | null | undefined): string => {
+  if (n === null || n === undefined || !Number.isFinite(n)) return "N/A";
+  return n.toLocaleString("en-US", { style: "currency", currency: "USD" });
+};
+const fmtPct = (n: number | null | undefined): string => {
+  if (n === null || n === undefined || !Number.isFinite(n)) return "N/A";
+  return `${n.toFixed(2)}%`;
+};
+const fmtRatio = (n: number | null | undefined): string => {
+  if (n === null || n === undefined || !Number.isFinite(n)) return "N/A";
+  return n.toFixed(2);
+};
+
+const SUGGESTIONS = ["AAPL", "MSFT", "NVDA", "GOOGL", "TSLA", "AMZN"];
+
+export default function Stocks() {
+  const qc = useQueryClient();
+  const [ticker, setTicker] = useState<string>("AAPL");
+  const [searchInput, setSearchInput] = useState("");
+
+  const watchlist = useListWatchlist();
+  const invalidateWatchlist = () => {
+    qc.invalidateQueries({ queryKey: getListWatchlistQueryKey() });
+  };
+  const addWatch = useAddWatchlistItem({
+    mutation: { onSuccess: invalidateWatchlist },
+  });
+  const removeWatch = useDeleteWatchlistItem({
+    mutation: { onSuccess: invalidateWatchlist },
+  });
+
+  const submitSearch = (raw: string) => {
+    const t = raw.trim().toUpperCase();
+    if (t) {
+      setTicker(t);
+      setSearchInput("");
+    }
+  };
+
+  const watchedTickers = useMemo(
+    () => new Set((watchlist.data ?? []).map((w) => w.ticker)),
+    [watchlist.data],
+  );
+
+  return (
+    <div className="h-full overflow-y-auto">
+      <div className="p-6 md:p-8">
+        <div className="max-w-6xl mx-auto">
+          <div className="flex items-center justify-between mb-2 flex-wrap gap-3">
+            <div>
+              <h1 className="font-serif text-3xl">Stocks</h1>
+              <p className="text-sm text-muted-foreground mt-1">
+                Look up any public ticker and see fundamentals, price history, and an informational summary.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex gap-2 items-start text-amber-900 bg-amber-50 border border-amber-200 rounded-md px-3 py-2 mt-4 mb-6 text-xs leading-relaxed">
+            <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+            <div>
+              Informational only — this is not investment advice. Prices may be delayed by ~15 minutes.
+              Consult a licensed financial advisor before making any investment decision.
+            </div>
+          </div>
+
+          <div className="grid md:grid-cols-[260px_1fr] gap-6">
+            <aside className="space-y-4">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  submitSearch(searchInput);
+                }}
+                className="relative"
+              >
+                <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  placeholder="Search ticker (e.g. AAPL)"
+                  className="pl-9"
+                  value={searchInput}
+                  onChange={(e) => setSearchInput(e.target.value)}
+                  data-testid="ticker-search"
+                />
+              </form>
+
+              <div>
+                <div className="text-xs uppercase tracking-wider text-muted-foreground mb-2">
+                  Suggestions
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {SUGGESTIONS.map((s) => (
+                    <button
+                      key={s}
+                      onClick={() => submitSearch(s)}
+                      className={`px-2.5 py-1 text-xs rounded border transition-colors ${
+                        ticker === s
+                          ? "bg-primary text-primary-foreground border-primary"
+                          : "border-border hover:border-primary/50"
+                      }`}
+                    >
+                      {s}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <div className="text-xs uppercase tracking-wider text-muted-foreground mb-2 flex items-center gap-1.5">
+                  <Star className="h-3 w-3" /> Watchlist
+                </div>
+                {watchlist.isLoading ? (
+                  <div className="text-xs text-muted-foreground py-2">Loading…</div>
+                ) : (watchlist.data ?? []).length === 0 ? (
+                  <div className="text-xs text-muted-foreground py-2">
+                    Star a ticker to add it here.
+                  </div>
+                ) : (
+                  <ul className="space-y-1">
+                    {(watchlist.data ?? []).map((item) => (
+                      <li
+                        key={item.id}
+                        className={`group flex items-center gap-1 px-2 py-1.5 rounded border text-sm cursor-pointer transition-colors ${
+                          ticker === item.ticker
+                            ? "bg-primary text-primary-foreground border-primary"
+                            : "border-border hover:border-primary/50"
+                        }`}
+                        onClick={() => setTicker(item.ticker)}
+                      >
+                        <span className="font-medium flex-1">{item.ticker}</span>
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            removeWatch.mutate({ id: item.id });
+                          }}
+                          className={`opacity-0 group-hover:opacity-100 transition-opacity ${
+                            ticker === item.ticker ? "text-primary-foreground" : "text-muted-foreground hover:text-destructive"
+                          }`}
+                          aria-label={`Remove ${item.ticker}`}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </aside>
+
+            <div>
+              <TickerView
+                ticker={ticker}
+                isWatched={watchedTickers.has(ticker)}
+                onWatch={() =>
+                  addWatch.mutate({ data: { ticker, notes: null } })
+                }
+              />
+            </div>
+          </div>
+
+          <div className="max-w-6xl mx-auto mt-10 pt-6 border-t border-border text-[11px] leading-relaxed text-muted-foreground">
+            <p className="font-medium mb-1 text-foreground/70">Important Disclaimer</p>
+            <p>
+              This page is produced for informational and educational purposes only. It does not
+              constitute investment advice, a recommendation, or a solicitation to buy, sell, or hold
+              any security or financial instrument. Information is sourced from publicly available
+              data that may be incomplete, delayed, or inaccurate, and no representation or warranty
+              is made as to its accuracy, completeness, or reliability. Any opinions or summaries
+              expressed are produced by an automated system and do not reflect the views of any
+              licensed financial institution or registered investment advisor. Past performance is
+              not indicative of future results. All investments carry risk, including the potential
+              loss of principal. Before making any investment decision, consult a qualified, licensed
+              financial advisor who can assess your individual circumstances, risk tolerance, and
+              financial goals.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function TickerView({
+  ticker,
+  isWatched,
+  onWatch,
+}: {
+  ticker: string;
+  isWatched: boolean;
+  onWatch: () => void;
+}) {
+  const quote = useGetStockQuote(ticker);
+  const history = useGetStockHistory(ticker);
+  const analysis = useGetStockAnalysis(ticker, {
+    query: { staleTime: 5 * 60 * 1000 },
+  });
+
+  if (quote.isLoading) {
+    return (
+      <div className="bg-card border border-border rounded-lg p-12 flex flex-col items-center justify-center gap-2">
+        <Loader2 className="h-6 w-6 animate-spin text-primary opacity-50" />
+        <div className="text-sm text-muted-foreground">Loading {ticker}…</div>
+      </div>
+    );
+  }
+  if (quote.error) {
+    const status = (quote.error as { status?: number })?.status;
+    if (status === 404) {
+      return (
+        <div className="bg-card border border-border rounded-lg p-12 text-center">
+          <div className="font-serif text-xl mb-2">Ticker not found</div>
+          <p className="text-sm text-muted-foreground">
+            Couldn't find <span className="font-medium">{ticker}</span> on Yahoo Finance. Double-check
+            the symbol and try again.
+          </p>
+        </div>
+      );
+    }
+    return <ErrorState error={quote.error as Error} />;
+  }
+  if (!quote.data) return null;
+
+  const q = quote.data;
+  const positive = (q.changePercent ?? 0) >= 0;
+
+  const chartData = (history.data?.points ?? []).map((p) => ({
+    date: typeof p.date === "string" ? new Date(p.date).getTime() : p.date.getTime(),
+    close: p.close,
+    sma50: p.sma50,
+    sma200: p.sma200,
+  }));
+
+  return (
+    <div className="space-y-6">
+      <div className="bg-card border border-border rounded-lg p-5">
+        <div className="flex items-start justify-between gap-3 flex-wrap">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="font-serif text-2xl font-semibold">{q.ticker}</span>
+              {q.exchange && (
+                <span className="text-xs uppercase tracking-wider text-muted-foreground">
+                  {q.exchange}
+                </span>
+              )}
+            </div>
+            <div className="text-base text-foreground mt-1">{q.name ?? q.ticker}</div>
+            <div className="text-xs text-muted-foreground mt-0.5">
+              {q.sector ?? "—"}
+              {q.industry ? ` · ${q.industry}` : ""}
+            </div>
+          </div>
+          <div className="text-right">
+            <div className="font-serif text-3xl">{fmtPrice(q.price)}</div>
+            <div
+              className={`flex items-center justify-end gap-1 text-sm ${
+                positive ? "text-emerald-600" : "text-rose-600"
+              }`}
+            >
+              {positive ? (
+                <ArrowUpRight className="h-4 w-4" />
+              ) : (
+                <ArrowDownRight className="h-4 w-4" />
+              )}
+              {q.change !== null && q.change !== undefined && Number.isFinite(q.change)
+                ? `${q.change >= 0 ? "+" : ""}${q.change.toFixed(2)}`
+                : "—"}{" "}
+              ({fmtPct(q.changePercent)})
+            </div>
+            <div className="text-[11px] text-muted-foreground mt-1">
+              as of {format(new Date(q.asOf), "MMM d, h:mm a")} · ~15-min delay
+            </div>
+          </div>
+        </div>
+        <div className="mt-4 flex items-center gap-2 flex-wrap">
+          <Button
+            size="sm"
+            variant={isWatched ? "secondary" : "default"}
+            onClick={onWatch}
+            disabled={isWatched}
+          >
+            {isWatched ? (
+              <>
+                <Star className="h-4 w-4 mr-2 fill-current" /> In watchlist
+              </>
+            ) : (
+              <>
+                <Plus className="h-4 w-4 mr-2" /> Add to watchlist
+              </>
+            )}
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              quote.refetch();
+              history.refetch();
+              analysis.refetch();
+            }}
+          >
+            <RefreshCw className="h-4 w-4 mr-2" /> Refresh
+          </Button>
+        </div>
+      </div>
+
+      <div className="bg-card border border-border rounded-lg p-5">
+        <div className="flex items-center gap-2 mb-3">
+          <TrendingUp className="h-4 w-4 text-muted-foreground" />
+          <h2 className="font-serif text-lg">1-year price · 50/200-day moving averages</h2>
+        </div>
+        {history.isLoading ? (
+          <div className="h-[280px] flex items-center justify-center">
+            <Loader2 className="h-5 w-5 animate-spin text-primary opacity-50" />
+          </div>
+        ) : chartData.length === 0 ? (
+          <div className="h-[280px] flex items-center justify-center text-sm text-muted-foreground">
+            No price history available.
+          </div>
+        ) : (
+          <ResponsiveContainer width="100%" height={280}>
+            <LineChart data={chartData} margin={{ top: 5, right: 12, left: -8, bottom: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
+              <XAxis
+                dataKey="date"
+                type="number"
+                domain={["dataMin", "dataMax"]}
+                tickFormatter={(v) => format(new Date(v), "MMM yy")}
+                fontSize={11}
+                stroke="currentColor"
+                opacity={0.5}
+              />
+              <YAxis
+                fontSize={11}
+                stroke="currentColor"
+                opacity={0.5}
+                domain={["auto", "auto"]}
+                tickFormatter={(v) => `$${Number(v).toFixed(0)}`}
+              />
+              <Tooltip
+                labelFormatter={(v) => format(new Date(v as number), "PP")}
+                formatter={(value: number, name: string) => [
+                  fmtPrice(value),
+                  name === "close" ? "Close" : name === "sma50" ? "50-day SMA" : "200-day SMA",
+                ]}
+                contentStyle={{ fontSize: 12 }}
+              />
+              <Legend
+                wrapperStyle={{ fontSize: 11 }}
+                formatter={(v) =>
+                  v === "close" ? "Close" : v === "sma50" ? "50-day SMA" : "200-day SMA"
+                }
+              />
+              <Line
+                type="monotone"
+                dataKey="close"
+                stroke="hsl(var(--primary))"
+                dot={false}
+                strokeWidth={2}
+              />
+              <Line
+                type="monotone"
+                dataKey="sma50"
+                stroke="#e94560"
+                strokeDasharray="4 4"
+                dot={false}
+                strokeWidth={1.5}
+              />
+              <Line
+                type="monotone"
+                dataKey="sma200"
+                stroke="#0f3460"
+                strokeDasharray="4 4"
+                dot={false}
+                strokeWidth={1.5}
+              />
+            </LineChart>
+          </ResponsiveContainer>
+        )}
+      </div>
+
+      <div className="bg-card border border-border rounded-lg p-5">
+        <h2 className="font-serif text-lg mb-3">Key metrics</h2>
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-4 gap-y-3">
+          <Metric label="Market cap" value={fmtMoney(q.marketCap)} />
+          <Metric
+            label="52-week range"
+            value={`${fmtPrice(q.fiftyTwoWeekLow)} – ${fmtPrice(q.fiftyTwoWeekHigh)}`}
+          />
+          <Metric label="Trailing P/E" value={fmtRatio(q.trailingPE)} />
+          <Metric label="Forward P/E" value={fmtRatio(q.forwardPE)} />
+          <Metric label="PEG ratio" value={fmtRatio(q.pegRatio)} />
+          <Metric label="Price / Sales" value={fmtRatio(q.priceToSales)} />
+          <Metric label="EV / EBITDA" value={fmtRatio(q.enterpriseToEbitda)} />
+          <Metric label="Price / Book" value={fmtRatio(q.priceToBook)} />
+          <Metric label="Dividend yield" value={fmtPct(q.dividendYield)} />
+          <Metric label="Beta" value={fmtRatio(q.beta)} />
+          <Metric label="Revenue growth (YoY)" value={fmtPct(q.revenueGrowth)} />
+          <Metric label="Earnings growth (YoY)" value={fmtPct(q.earningsGrowth)} />
+          <Metric label="Gross margin" value={fmtPct(q.grossMargin)} />
+          <Metric label="Operating margin" value={fmtPct(q.operatingMargin)} />
+          <Metric label="Profit margin" value={fmtPct(q.profitMargin)} />
+          <Metric label="Return on equity" value={fmtPct(q.returnOnEquity)} />
+          <Metric label="Debt / equity" value={fmtRatio(q.debtToEquity)} />
+          <Metric label="Free cash flow" value={fmtMoney(q.freeCashflow)} />
+          <Metric label="FCF yield" value={fmtPct(q.fcfYield)} />
+        </div>
+      </div>
+
+      {q.summary && (
+        <div className="bg-card border border-border rounded-lg p-5">
+          <h2 className="font-serif text-lg mb-2">About</h2>
+          <p className="text-sm text-foreground/80 leading-relaxed">{q.summary}</p>
+          {q.website && (
+            <a
+              href={q.website}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-xs text-primary hover:underline mt-3 inline-block"
+            >
+              {q.website}
+            </a>
+          )}
+        </div>
+      )}
+
+      <div className="bg-card border border-border rounded-lg p-5">
+        <div className="flex items-center justify-between gap-2 mb-3 flex-wrap">
+          <h2 className="font-serif text-lg">Informational summary</h2>
+          <span className="text-[11px] text-muted-foreground italic">
+            Generated by AI · not investment advice
+          </span>
+        </div>
+        {analysis.isLoading ? (
+          <div className="py-10 flex flex-col items-center gap-2 text-sm text-muted-foreground">
+            <Loader2 className="h-5 w-5 animate-spin text-primary opacity-50" />
+            Reading the fundamentals…
+          </div>
+        ) : analysis.error ? (
+          <div className="text-sm text-muted-foreground">
+            Couldn't generate a summary right now. The metrics above are the most reliable source.
+          </div>
+        ) : analysis.data ? (
+          <div className="space-y-4 text-sm">
+            {analysis.data.headline && (
+              <p className="font-serif text-base text-foreground/90 italic">
+                {analysis.data.headline}
+              </p>
+            )}
+            <Section
+              label="Bull case"
+              text={analysis.data.bullCase}
+              accent="text-emerald-700"
+              border="border-emerald-200"
+              bg="bg-emerald-50/50"
+            />
+            <Section
+              label="Bear case"
+              text={analysis.data.bearCase}
+              accent="text-rose-700"
+              border="border-rose-200"
+              bg="bg-rose-50/50"
+            />
+            <Section
+              label="Key risks"
+              text={analysis.data.risks}
+              accent="text-amber-800"
+              border="border-amber-200"
+              bg="bg-amber-50/50"
+            />
+            <p className="text-[11px] text-muted-foreground italic pt-1">
+              {analysis.data.disclaimer}
+            </p>
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function Metric({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <div className="text-[11px] uppercase tracking-wider text-muted-foreground">{label}</div>
+      <div className="text-sm font-medium mt-0.5">{value}</div>
+    </div>
+  );
+}
+
+function Section({
+  label,
+  text,
+  accent,
+  border,
+  bg,
+}: {
+  label: string;
+  text: string;
+  accent: string;
+  border: string;
+  bg: string;
+}) {
+  return (
+    <div className={`border ${border} ${bg} rounded-md p-3`}>
+      <div className={`text-xs font-semibold uppercase tracking-wider mb-1.5 ${accent}`}>
+        {label}
+      </div>
+      <p className="text-foreground/85 leading-relaxed">{text}</p>
+    </div>
+  );
+}

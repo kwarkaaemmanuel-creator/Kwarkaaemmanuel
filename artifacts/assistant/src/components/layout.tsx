@@ -5,6 +5,7 @@ import {
   Calendar, 
   CheckSquare, 
   Wallet, 
+  TrendingUp,
   Inbox, 
   Settings,
   Menu
@@ -19,6 +20,7 @@ const NAV_ITEMS = [
   { href: "/schedule", label: "Schedule", icon: Calendar },
   { href: "/tasks", label: "Tasks", icon: CheckSquare },
   { href: "/money", label: "Money", icon: Wallet },
+  { href: "/stocks", label: "Stocks", icon: TrendingUp },
   { href: "/inbox", label: "Inbox", icon: Inbox },
   { href: "/preferences", label: "Preferences", icon: Settings },
 ];
