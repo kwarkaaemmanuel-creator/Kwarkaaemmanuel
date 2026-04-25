@@ -79,6 +79,13 @@ export interface SetPasswordInput {
   newPassword: string;
 }
 
+export interface ChangeEmailInput {
+  /** @maxLength 200 */
+  currentPassword: string;
+  /** @maxLength 254 */
+  newEmail: string;
+}
+
 export interface ChatMessageInput {
   /** @maxLength 4000 */
   content: string;

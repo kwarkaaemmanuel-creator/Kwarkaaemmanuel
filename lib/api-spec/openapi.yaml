@@ -130,6 +130,29 @@ paths:
         "401":
           description: Current password is incorrect
 
+  /auth/change-email:
+    post:
+      operationId: changeEmail
+      tags: [auth]
+      summary: Change the current user's email address
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ChangeEmailInput" }
+      responses:
+        "200":
+          description: Email updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AuthUser" }
+        "400":
+          description: Invalid input or this account has no password
+        "401":
+          description: Current password is incorrect
+        "409":
+          description: An account with that email already exists
+
   /auth/set-password:
     post:
       operationId: setPassword
@@ -703,6 +726,13 @@ components:
       required: [newPassword]
       properties:
         newPassword: { type: string, minLength: 8, maxLength: 200 }
+
+    ChangeEmailInput:
+      type: object
+      required: [currentPassword, newEmail]
+      properties:
+        currentPassword: { type: string, maxLength: 200 }
+        newEmail: { type: string, maxLength: 254 }
 
     ChatMessageInput:
       type: object

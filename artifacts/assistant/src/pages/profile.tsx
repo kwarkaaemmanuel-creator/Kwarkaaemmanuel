@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import {
   useUpdateProfile,
   useChangePassword,
+  useChangeEmail,
   useSetPassword,
   useDisconnectGoogle,
 } from "@workspace/api-client-react";
@@ -54,6 +55,51 @@ export default function ProfilePage() {
   });
 
   const hasPassword = user.hasPassword;
+  const isGoogleOnly = !hasPassword && user.googleEmail !== null;
+
+  const [emailCurrentPassword, setEmailCurrentPassword] = useState("");
+  const [newEmail, setNewEmail] = useState("");
+  const [emailError, setEmailError] = useState<string | null>(null);
+
+  function clearEmailFields() {
+    setEmailCurrentPassword("");
+    setNewEmail("");
+  }
+
+  const changeEmail = useChangeEmail({
+    mutation: {
+      onSuccess: (updated) => {
+        setEmailError(null);
+        clearEmailFields();
+        setUser(updated);
+        toast({ title: "Email updated" });
+      },
+      onError: (err) => {
+        setEmailError(extractError(err) ?? "Could not change email.");
+      },
+    },
+  });
+
+  function handleChangeEmail(e: React.FormEvent) {
+    e.preventDefault();
+    setEmailError(null);
+    const trimmed = newEmail.trim();
+    if (emailCurrentPassword.length === 0) {
+      setEmailError("Please enter your current password.");
+      return;
+    }
+    if (trimmed.length === 0) {
+      setEmailError("Please enter a new email address.");
+      return;
+    }
+    if (trimmed.toLowerCase() === user.email.toLowerCase()) {
+      setEmailError("New email must be different from your current one.");
+      return;
+    }
+    changeEmail.mutate({
+      data: { currentPassword: emailCurrentPassword, newEmail: trimmed },
+    });
+  }
 
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -198,7 +244,8 @@ export default function ProfilePage() {
         >
           <h2 className="font-serif text-xl mb-1">Profile</h2>
           <p className="text-sm text-muted-foreground mb-4">
-            Your email is used to sign in and cannot be changed here.
+            Your email is used to sign in. Update it below if you need to switch
+            accounts.
           </p>
 
           <form onSubmit={handleSaveName} className="space-y-4">
@@ -249,6 +296,73 @@ export default function ProfilePage() {
               </Button>
             </div>
           </form>
+        </section>
+
+        <section
+          className="bg-card border border-border rounded-lg p-6"
+          data-testid="change-email-section"
+        >
+          <h2 className="font-serif text-xl mb-1">Change email</h2>
+          <p className="text-sm text-muted-foreground mb-4">
+            Use a different address to sign in. We'll keep all of your data
+            attached to this account.
+          </p>
+
+          {isGoogleOnly ? (
+            <p
+              className="text-sm text-muted-foreground"
+              data-testid="change-email-google-hint"
+            >
+              Your email comes from Google. Update it in your Google account, or
+              set a password first if you want to manage email here.
+            </p>
+          ) : (
+            <form onSubmit={handleChangeEmail} className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="emailCurrentPassword">Current password</Label>
+                <Input
+                  id="emailCurrentPassword"
+                  type="password"
+                  value={emailCurrentPassword}
+                  onChange={(e) => setEmailCurrentPassword(e.target.value)}
+                  autoComplete="current-password"
+                  data-testid="change-email-current-password"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="newEmail">New email</Label>
+                <Input
+                  id="newEmail"
+                  type="email"
+                  value={newEmail}
+                  onChange={(e) => setNewEmail(e.target.value)}
+                  autoComplete="email"
+                  maxLength={254}
+                  placeholder="you@example.com"
+                  data-testid="change-email-new"
+                />
+              </div>
+
+              {emailError ? (
+                <p
+                  className="text-sm text-destructive"
+                  data-testid="change-email-error"
+                >
+                  {emailError}
+                </p>
+              ) : null}
+
+              <div className="flex justify-end">
+                <Button
+                  type="submit"
+                  disabled={changeEmail.isPending}
+                  data-testid="change-email-submit"
+                >
+                  {changeEmail.isPending ? "Updating…" : "Update email"}
+                </Button>
+              </div>
+            </form>
+          )}
         </section>
 
         <section

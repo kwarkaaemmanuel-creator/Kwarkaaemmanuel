@@ -8,6 +8,7 @@
 
 export * from "./authStatus";
 export * from "./authUser";
+export * from "./changeEmailInput";
 export * from "./changePasswordInput";
 export * from "./chatMessage";
 export * from "./chatMessageInput";

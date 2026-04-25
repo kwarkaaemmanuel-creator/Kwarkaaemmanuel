@@ -19,6 +19,7 @@ import type {
 import type {
   AuthStatus,
   AuthUser,
+  ChangeEmailInput,
   ChangePasswordInput,
   ChatMessage,
   ChatMessageInput,
@@ -554,6 +555,92 @@ export const useChangePassword = <
   TContext
 > => {
   return useMutation(getChangePasswordMutationOptions(options));
+};
+
+/**
+ * @summary Change the current user's email address
+ */
+export const getChangeEmailUrl = () => {
+  return `/api/auth/change-email`;
+};
+
+export const changeEmail = async (
+  changeEmailInput: ChangeEmailInput,
+  options?: RequestInit,
+): Promise<AuthUser> => {
+  return customFetch<AuthUser>(getChangeEmailUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(changeEmailInput),
+  });
+};
+
+export const getChangeEmailMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof changeEmail>>,
+    TError,
+    { data: BodyType<ChangeEmailInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof changeEmail>>,
+  TError,
+  { data: BodyType<ChangeEmailInput> },
+  TContext
+> => {
+  const mutationKey = ["changeEmail"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof changeEmail>>,
+    { data: BodyType<ChangeEmailInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return changeEmail(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ChangeEmailMutationResult = NonNullable<
+  Awaited<ReturnType<typeof changeEmail>>
+>;
+export type ChangeEmailMutationBody = BodyType<ChangeEmailInput>;
+export type ChangeEmailMutationError = ErrorType<void>;
+
+/**
+ * @summary Change the current user's email address
+ */
+export const useChangeEmail = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof changeEmail>>,
+    TError,
+    { data: BodyType<ChangeEmailInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof changeEmail>>,
+  TError,
+  { data: BodyType<ChangeEmailInput> },
+  TContext
+> => {
+  return useMutation(getChangeEmailMutationOptions(options));
 };
 
 /**

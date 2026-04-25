@@ -29,6 +29,12 @@ const OAUTH_STATE_COOKIE = "atlas_oauth_state";
 const OAUTH_STATE_MAX_AGE_MS = 10 * 60 * 1000;
 const POST_LOGIN_REDIRECT = "/";
 
+function isUniqueViolation(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const e = err as { code?: string; cause?: { code?: string } };
+  return e.code === "23505" || e.cause?.code === "23505";
+}
+
 function normalizeEmail(email: unknown): string | null {
   if (typeof email !== "string") return null;
   const trimmed = email.trim().toLowerCase();
@@ -195,7 +201,7 @@ router.post(
         setSessionCookie(res, created.id);
         res.status(201).json({ authenticated: true, user: publicUser(created) });
       } catch (err) {
-        if ((err as { code?: string })?.code === "23505") {
+        if (isUniqueViolation(err)) {
           res
             .status(409)
             .json({ error: "An account with that email already exists." });
@@ -332,6 +338,87 @@ router.post(
         .set({ passwordHash })
         .where(eq(usersTable.id, userId));
       res.status(204).end();
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+router.post(
+  "/auth/change-email",
+  loginRateLimit,
+  requireSession,
+  async (req, res, next): Promise<void> => {
+    try {
+      const userId = req.user!.id;
+      const currentPassword = req.body?.currentPassword;
+      const newEmail = normalizeEmail(req.body?.newEmail);
+
+      if (
+        typeof currentPassword !== "string" ||
+        currentPassword.length === 0 ||
+        currentPassword.length > MAX_PASSWORD_LEN
+      ) {
+        res.status(400).json({ error: "Please enter your current password." });
+        return;
+      }
+      if (!newEmail) {
+        res.status(400).json({ error: "Please enter a valid email address." });
+        return;
+      }
+
+      const rows = await db
+        .select()
+        .from(usersTable)
+        .where(eq(usersTable.id, userId))
+        .limit(1);
+      const user = rows[0];
+      if (!user) {
+        res.status(401).json({ error: "Unauthorized: please log in" });
+        return;
+      }
+      if (!user.passwordHash) {
+        res.status(400).json({
+          error:
+            "This account signs in with Google, so its email is managed there.",
+        });
+        return;
+      }
+
+      const ok = await bcrypt.compare(currentPassword, user.passwordHash);
+      if (!ok) {
+        res.status(401).json({ error: "Current password is incorrect." });
+        return;
+      }
+
+      if (newEmail === user.email) {
+        res
+          .status(400)
+          .json({ error: "New email must be different from your current one." });
+        return;
+      }
+
+      try {
+        const updated = await db
+          .update(usersTable)
+          .set({ email: newEmail })
+          .where(eq(usersTable.id, userId))
+          .returning();
+        const row = updated[0];
+        if (!row) {
+          res.status(401).json({ error: "Unauthorized: please log in" });
+          return;
+        }
+        res.json(publicUser(row));
+      } catch (err) {
+        if (isUniqueViolation(err)) {
+          res
+            .status(409)
+            .json({ error: "An account with that email already exists." });
+          return;
+        }
+        throw err;
+      }
     } catch (err) {
       next(err);
     }

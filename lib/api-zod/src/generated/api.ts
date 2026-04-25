@@ -138,6 +138,32 @@ export const ChangePasswordBody = zod.object({
 });
 
 /**
+ * @summary Change the current user's email address
+ */
+export const changeEmailBodyCurrentPasswordMax = 200;
+
+export const changeEmailBodyNewEmailMax = 254;
+
+export const ChangeEmailBody = zod.object({
+  currentPassword: zod.string().max(changeEmailBodyCurrentPasswordMax),
+  newEmail: zod.string().max(changeEmailBodyNewEmailMax),
+});
+
+export const ChangeEmailResponse = zod.object({
+  id: zod.number(),
+  email: zod.string(),
+  displayName: zod.string().nullish(),
+  hasPassword: zod.boolean(),
+  googleEmail: zod.string().nullish(),
+  welcomedAt: zod.coerce
+    .date()
+    .nullish()
+    .describe(
+      "Timestamp when the user finished the welcome flow; null means they have not been onboarded yet.",
+    ),
+});
+
+/**
  * @summary Set a password on an account that has none (e.g. Google sign-up)
  */
 export const setPasswordBodyNewPasswordMin = 8;
