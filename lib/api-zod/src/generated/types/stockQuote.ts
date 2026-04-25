@@ -5,6 +5,7 @@
  * AI Personal Assistant API
  * OpenAPI spec version: 0.1.0
  */
+import type { RecommendationTrendRow } from "./recommendationTrendRow";
 
 export interface StockQuote {
   ticker: string;
@@ -75,6 +76,8 @@ export interface StockQuote {
   recommendationSell?: number | null;
   /** Number of analysts with a strong-sell rating in the most recent month */
   recommendationStrongSell?: number | null;
+  /** Recommendation distribution for the most recent months ("0m", "-1m", "-2m", "-3m") in the order Yahoo returns them, most recent first. */
+  recommendationTrend?: RecommendationTrendRow[];
   summary?: string | null;
   website?: string | null;
   asOf: Date;

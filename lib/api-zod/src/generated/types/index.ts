@@ -25,6 +25,7 @@ export * from "./inboxMessageStatus";
 export * from "./loginInput";
 export * from "./preference";
 export * from "./preferenceInput";
+export * from "./recommendationTrendRow";
 export * from "./replyInput";
 export * from "./sampleDataResult";
 export * from "./sampleDataResultCreated";

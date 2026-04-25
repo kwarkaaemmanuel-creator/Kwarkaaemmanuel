@@ -43,6 +43,7 @@ import {
   Tag as TagIcon,
   Target,
   Trash2,
+  TrendingDown,
   TrendingUp,
   Users,
 } from "lucide-react";
@@ -805,6 +806,7 @@ function TickerView({
         hold={q.recommendationHold}
         sell={q.recommendationSell}
         strongSell={q.recommendationStrongSell}
+        trend={q.recommendationTrend}
       />
 
       <div className="bg-card border border-border rounded-lg p-5">
@@ -1141,6 +1143,15 @@ const RECOMMENDATION_BUCKETS: {
   },
 ];
 
+type RecommendationTrendInput = {
+  period: string;
+  strongBuy: number | null;
+  buy: number | null;
+  hold: number | null;
+  sell: number | null;
+  strongSell: number | null;
+};
+
 function AnalystView({
   currentPrice,
   currency,
@@ -1155,6 +1166,7 @@ function AnalystView({
   hold,
   sell,
   strongSell,
+  trend,
 }: {
   currentPrice: number | null | undefined;
   currency: string | null | undefined;
@@ -1169,6 +1181,7 @@ function AnalystView({
   hold: number | null | undefined;
   sell: number | null | undefined;
   strongSell: number | null | undefined;
+  trend: RecommendationTrendInput[] | null | undefined;
 }) {
   const counts: Record<
     "strongBuy" | "buy" | "hold" | "sell" | "strongSell",
@@ -1218,6 +1231,9 @@ function AnalystView({
   const opinionCount = Number.isFinite(numberOfAnalystOpinions as number)
     ? (numberOfAnalystOpinions as number)
     : null;
+
+  const trendHistory = buildTrendHistory(trend);
+  const trendShift = computeTrendShift(trendHistory);
 
   return (
     <div
@@ -1363,6 +1379,12 @@ function AnalystView({
                 {opinionCount === 1 ? "" : "s"}.
               </div>
             )}
+            {trendHistory.length >= 2 && (
+              <RatingTrendHistory
+                history={trendHistory}
+                shift={trendShift}
+              />
+            )}
           </>
         ) : (
           <div className="text-sm text-muted-foreground">
@@ -1379,6 +1401,224 @@ function AnalystView({
       </div>
     </div>
   );
+}
+
+type TrendHistoryEntry = {
+  period: string;
+  label: string;
+  counts: Record<"strongBuy" | "buy" | "hold" | "sell" | "strongSell", number>;
+  total: number;
+  bullish: number;
+  bearish: number;
+};
+
+const TREND_PERIOD_ORDER = ["-3m", "-2m", "-1m", "0m"] as const;
+const TREND_PERIOD_LABELS: Record<(typeof TREND_PERIOD_ORDER)[number], string> = {
+  "-3m": "3 mo ago",
+  "-2m": "2 mo ago",
+  "-1m": "1 mo ago",
+  "0m": "Now",
+};
+
+function buildTrendHistory(
+  trend: RecommendationTrendInput[] | null | undefined,
+): TrendHistoryEntry[] {
+  if (!Array.isArray(trend) || trend.length === 0) return [];
+  const byPeriod = new Map<string, RecommendationTrendInput>();
+  for (const row of trend) {
+    if (row && typeof row.period === "string") {
+      byPeriod.set(row.period, row);
+    }
+  }
+  const entries: TrendHistoryEntry[] = [];
+  for (const period of TREND_PERIOD_ORDER) {
+    const row = byPeriod.get(period);
+    if (!row) continue;
+    const numOr0 = (n: number | null): number =>
+      Number.isFinite(n as number) ? (n as number) : 0;
+    const counts = {
+      strongBuy: numOr0(row.strongBuy),
+      buy: numOr0(row.buy),
+      hold: numOr0(row.hold),
+      sell: numOr0(row.sell),
+      strongSell: numOr0(row.strongSell),
+    };
+    const total =
+      counts.strongBuy + counts.buy + counts.hold + counts.sell + counts.strongSell;
+    if (total <= 0) continue;
+    entries.push({
+      period,
+      label: TREND_PERIOD_LABELS[period],
+      counts,
+      total,
+      bullish: counts.strongBuy + counts.buy,
+      bearish: counts.sell + counts.strongSell,
+    });
+  }
+  return entries;
+}
+
+type TrendShift = {
+  earliest: TrendHistoryEntry;
+  latest: TrendHistoryEntry;
+  bullishDelta: number;
+  bearishDelta: number;
+  netDelta: number;
+  direction: "improving" | "deteriorating" | "steady";
+};
+
+function computeTrendShift(history: TrendHistoryEntry[]): TrendShift | null {
+  if (history.length < 2) return null;
+  const earliest = history[0];
+  const latest = history[history.length - 1];
+  const bullishDelta = latest.bullish - earliest.bullish;
+  const bearishDelta = latest.bearish - earliest.bearish;
+  const netDelta = bullishDelta - bearishDelta;
+  let direction: TrendShift["direction"] = "steady";
+  if (netDelta >= 2) direction = "improving";
+  else if (netDelta <= -2) direction = "deteriorating";
+  return { earliest, latest, bullishDelta, bearishDelta, netDelta, direction };
+}
+
+function RatingTrendHistory({
+  history,
+  shift,
+}: {
+  history: TrendHistoryEntry[];
+  shift: TrendShift | null;
+}) {
+  const maxTotal = history.reduce((m, e) => Math.max(m, e.total), 0);
+  const shiftCopy = shift ? describeShift(shift) : null;
+  const shiftToneClass =
+    shift?.direction === "improving"
+      ? "text-emerald-700"
+      : shift?.direction === "deteriorating"
+        ? "text-rose-700"
+        : "text-muted-foreground";
+  const ShiftIcon =
+    shift?.direction === "improving"
+      ? TrendingUp
+      : shift?.direction === "deteriorating"
+        ? TrendingDown
+        : null;
+  return (
+    <div
+      className="mt-4 pt-4 border-t border-border"
+      data-testid="analyst-trend-history"
+    >
+      <div className="flex items-center justify-between gap-3 flex-wrap mb-3">
+        <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
+          Last {history.length} month{history.length === 1 ? "" : "s"}
+        </div>
+        {shiftCopy && (
+          <div
+            className={`inline-flex items-center gap-1 text-xs ${shiftToneClass}`}
+            data-testid="analyst-trend-shift"
+          >
+            {ShiftIcon && <ShiftIcon className="h-3.5 w-3.5" />}
+            <span>{shiftCopy}</span>
+          </div>
+        )}
+      </div>
+      <div className="grid grid-cols-4 gap-2 items-end">
+        {TREND_PERIOD_ORDER.map((period) => {
+          const entry = history.find((h) => h.period === period);
+          if (!entry) {
+            return (
+              <div
+                key={period}
+                className="flex flex-col items-center gap-1"
+                data-testid={`analyst-trend-col-${period}`}
+              >
+                <div className="h-16 w-full flex items-end">
+                  <div className="w-full h-px bg-muted" />
+                </div>
+                <div className="text-[10px] text-muted-foreground">
+                  {TREND_PERIOD_LABELS[period]}
+                </div>
+                <div className="text-[10px] text-muted-foreground/60">—</div>
+              </div>
+            );
+          }
+          const heightPct =
+            maxTotal > 0 ? Math.max(8, (entry.total / maxTotal) * 100) : 0;
+          return (
+            <div
+              key={period}
+              className="flex flex-col items-center gap-1"
+              data-testid={`analyst-trend-col-${period}`}
+            >
+              <div
+                className="h-16 w-full flex items-end"
+                title={`${entry.label}: ${entry.total} ratings`}
+              >
+                <div
+                  className="w-full flex flex-col rounded-sm overflow-hidden bg-muted/40"
+                  style={{ height: `${heightPct}%` }}
+                >
+                  {RECOMMENDATION_BUCKETS.map((b) => {
+                    const c = entry.counts[b.key];
+                    if (c <= 0) return null;
+                    const segPct = (c / entry.total) * 100;
+                    return (
+                      <div
+                        key={b.key}
+                        className={b.bg}
+                        style={{ height: `${segPct}%` }}
+                        title={`${b.label}: ${c}`}
+                      />
+                    );
+                  })}
+                </div>
+              </div>
+              <div className="text-[10px] text-muted-foreground">
+                {entry.label}
+              </div>
+              <div className="text-[10px] text-foreground/70">
+                {entry.total}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function describeShift(shift: TrendShift): string | null {
+  const { earliest, latest, bullishDelta, bearishDelta, direction } = shift;
+  const months = monthsBetween(earliest.period, latest.period);
+  const span = months > 0 ? `over the last ${months} month${months === 1 ? "" : "s"}` : "this month";
+  if (direction === "improving") {
+    if (bullishDelta > 0) {
+      return `Buy ratings are up from ${earliest.bullish} to ${latest.bullish} ${span}.`;
+    }
+    if (bearishDelta < 0) {
+      return `Sell ratings are down from ${earliest.bearish} to ${latest.bearish} ${span}.`;
+    }
+    return `Sentiment is firmer than ${months} month${months === 1 ? "" : "s"} ago.`;
+  }
+  if (direction === "deteriorating") {
+    if (bearishDelta > 0) {
+      return `Sell ratings are up from ${earliest.bearish} to ${latest.bearish} ${span}.`;
+    }
+    if (bullishDelta < 0) {
+      return `Buy ratings are down from ${earliest.bullish} to ${latest.bullish} ${span}.`;
+    }
+    return `Sentiment is softer than ${months} month${months === 1 ? "" : "s"} ago.`;
+  }
+  return `Little change ${span}.`;
+}
+
+function monthsBetween(earliestPeriod: string, latestPeriod: string): number {
+  const idxEarliest = TREND_PERIOD_ORDER.indexOf(
+    earliestPeriod as (typeof TREND_PERIOD_ORDER)[number],
+  );
+  const idxLatest = TREND_PERIOD_ORDER.indexOf(
+    latestPeriod as (typeof TREND_PERIOD_ORDER)[number],
+  );
+  if (idxEarliest < 0 || idxLatest < 0) return 0;
+  return Math.max(0, idxLatest - idxEarliest);
 }
 
 function TargetRangeBar({

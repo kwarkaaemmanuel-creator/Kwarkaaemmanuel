@@ -620,6 +620,25 @@ export const GetStockQuoteResponse = zod.object({
     .describe(
       "Number of analysts with a strong-sell rating in the most recent month",
     ),
+  recommendationTrend: zod
+    .array(
+      zod.object({
+        period: zod
+          .string()
+          .describe(
+            'Yahoo period label, e.g. \"0m\" (most recent month) through \"-3m\"',
+          ),
+        strongBuy: zod.number().nullable(),
+        buy: zod.number().nullable(),
+        hold: zod.number().nullable(),
+        sell: zod.number().nullable(),
+        strongSell: zod.number().nullable(),
+      }),
+    )
+    .optional()
+    .describe(
+      'Recommendation distribution for the most recent months (\"0m\", \"-1m\", \"-2m\", \"-3m\") in the order Yahoo returns them, most recent first.',
+    ),
   summary: zod.string().nullish(),
   website: zod.string().nullish(),
   asOf: zod.coerce.date(),

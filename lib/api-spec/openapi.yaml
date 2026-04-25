@@ -955,9 +955,26 @@ components:
           type: number
           nullable: true
           description: Number of analysts with a strong-sell rating in the most recent month
+        recommendationTrend:
+          type: array
+          description: Recommendation distribution for the most recent months ("0m", "-1m", "-2m", "-3m") in the order Yahoo returns them, most recent first.
+          items: { $ref: "#/components/schemas/RecommendationTrendRow" }
         summary: { type: string, nullable: true }
         website: { type: string, nullable: true }
         asOf: { type: string, format: date-time }
+
+    RecommendationTrendRow:
+      type: object
+      required: [period, strongBuy, buy, hold, sell, strongSell]
+      properties:
+        period:
+          type: string
+          description: Yahoo period label, e.g. "0m" (most recent month) through "-3m"
+        strongBuy: { type: number, nullable: true }
+        buy: { type: number, nullable: true }
+        hold: { type: number, nullable: true }
+        sell: { type: number, nullable: true }
+        strongSell: { type: number, nullable: true }
 
     StockHistoryPoint:
       type: object

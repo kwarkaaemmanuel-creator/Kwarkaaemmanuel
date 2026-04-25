@@ -107,9 +107,19 @@ export type StockQuoteData = {
   recommendationHold: number | null;
   recommendationSell: number | null;
   recommendationStrongSell: number | null;
+  recommendationTrend: RecommendationTrendRowData[];
   summary: string | null;
   website: string | null;
   asOf: Date;
+};
+
+export type RecommendationTrendRowData = {
+  period: string;
+  strongBuy: number | null;
+  buy: number | null;
+  hold: number | null;
+  sell: number | null;
+  strongSell: number | null;
 };
 
 export type StockHistoryPointData = {
@@ -238,6 +248,19 @@ export async function fetchQuote(rawTicker: string): Promise<StockQuoteData> {
   // Period "0m" is the most recent month; fall back to the first available row.
   const currentTrend =
     trendRows.find((t) => t.period === "0m") ?? trendRows[0] ?? null;
+  const recommendationTrend: RecommendationTrendRowData[] = trendRows
+    .filter(
+      (t): t is TrendRow & { period: string } =>
+        typeof t.period === "string" && t.period.length > 0,
+    )
+    .map((t) => ({
+      period: t.period,
+      strongBuy: num(t.strongBuy),
+      buy: num(t.buy),
+      hold: num(t.hold),
+      sell: num(t.sell),
+      strongSell: num(t.strongSell),
+    }));
   const recKey = (fin.recommendationKey as string | undefined) ?? null;
   const normalizedRecKey =
     recKey && recKey.toLowerCase() !== "none" ? recKey : null;
@@ -345,6 +368,7 @@ export async function fetchQuote(rawTicker: string): Promise<StockQuoteData> {
     recommendationStrongSell: currentTrend
       ? num(currentTrend.strongSell)
       : null,
+    recommendationTrend,
     summary: (profile as { longBusinessSummary?: string }).longBusinessSummary ?? null,
     website: (profile as { website?: string }).website ?? null,
     asOf: new Date(),

@@ -198,6 +198,16 @@ export type WatchlistItem = WatchlistInput & {
   isEarningsDateEstimate?: boolean | null;
 };
 
+export interface RecommendationTrendRow {
+  /** Yahoo period label, e.g. "0m" (most recent month) through "-3m" */
+  period: string;
+  strongBuy: number | null;
+  buy: number | null;
+  hold: number | null;
+  sell: number | null;
+  strongSell: number | null;
+}
+
 export interface StockQuote {
   ticker: string;
   name?: string | null;
@@ -267,6 +277,8 @@ export interface StockQuote {
   recommendationSell?: number | null;
   /** Number of analysts with a strong-sell rating in the most recent month */
   recommendationStrongSell?: number | null;
+  /** Recommendation distribution for the most recent months ("0m", "-1m", "-2m", "-3m") in the order Yahoo returns them, most recent first. */
+  recommendationTrend?: RecommendationTrendRow[];
   summary?: string | null;
   website?: string | null;
   asOf: string;
