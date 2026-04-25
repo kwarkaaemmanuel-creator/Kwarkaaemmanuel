@@ -5,9 +5,9 @@ import {
   transactionsTable,
   preferencesTable,
 } from "@workspace/db";
-import { desc, gte, and } from "drizzle-orm";
+import { and, desc, eq, gte } from "drizzle-orm";
 
-export async function buildAssistantContext(): Promise<string> {
+export async function buildAssistantContext(userId: number): Promise<string> {
   const now = new Date();
   const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
 
@@ -15,15 +15,31 @@ export async function buildAssistantContext(): Promise<string> {
     db
       .select()
       .from(eventsTable)
-      .where(gte(eventsTable.startsAt, now))
+      .where(
+        and(eq(eventsTable.userId, userId), gte(eventsTable.startsAt, now)),
+      )
       .orderBy(eventsTable.startsAt)
       .limit(8),
-    db.select().from(tasksTable).orderBy(desc(tasksTable.createdAt)).limit(20),
-    db.select().from(preferencesTable).orderBy(desc(preferencesTable.createdAt)),
+    db
+      .select()
+      .from(tasksTable)
+      .where(eq(tasksTable.userId, userId))
+      .orderBy(desc(tasksTable.createdAt))
+      .limit(20),
+    db
+      .select()
+      .from(preferencesTable)
+      .where(eq(preferencesTable.userId, userId))
+      .orderBy(desc(preferencesTable.createdAt)),
     db
       .select()
       .from(transactionsTable)
-      .where(and(gte(transactionsTable.occurredAt, startOfMonth)))
+      .where(
+        and(
+          eq(transactionsTable.userId, userId),
+          gte(transactionsTable.occurredAt, startOfMonth),
+        ),
+      )
       .orderBy(desc(transactionsTable.occurredAt))
       .limit(20),
   ]);

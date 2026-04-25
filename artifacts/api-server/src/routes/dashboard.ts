@@ -6,7 +6,7 @@ import {
   transactionsTable,
   inboxMessagesTable,
 } from "@workspace/db";
-import { and, asc, desc, eq, gte, lt, ne } from "drizzle-orm";
+import { and, asc, desc, eq, gte, ne } from "drizzle-orm";
 import { GetDashboardSummaryResponse } from "@workspace/api-zod";
 import { aiRateLimit } from "../middlewares/rate-limit";
 import { generateText } from "../lib/anthropic";
@@ -14,7 +14,8 @@ import { ASSISTANT_SYSTEM, buildAssistantContext } from "../lib/context";
 
 const router: IRouter = Router();
 
-router.get("/dashboard/summary", async (_req, res): Promise<void> => {
+router.get("/dashboard/summary", async (req, res): Promise<void> => {
+  const userId = req.user!.id;
   const now = new Date();
   const startOfDay = new Date(
     now.getFullYear(),
@@ -33,25 +34,43 @@ router.get("/dashboard/summary", async (_req, res): Promise<void> => {
       db
         .select()
         .from(eventsTable)
-        .where(gte(eventsTable.startsAt, now)),
-      db.select().from(tasksTable),
+        .where(
+          and(eq(eventsTable.userId, userId), gte(eventsTable.startsAt, now)),
+        ),
+      db
+        .select()
+        .from(tasksTable)
+        .where(eq(tasksTable.userId, userId)),
       db
         .select()
         .from(transactionsTable)
-        .where(gte(transactionsTable.occurredAt, startOfMonth)),
+        .where(
+          and(
+            eq(transactionsTable.userId, userId),
+            gte(transactionsTable.occurredAt, startOfMonth),
+          ),
+        ),
       db
         .select()
         .from(transactionsTable)
+        .where(eq(transactionsTable.userId, userId))
         .orderBy(desc(transactionsTable.occurredAt))
         .limit(5),
       db
         .select()
         .from(inboxMessagesTable)
-        .where(ne(inboxMessagesTable.status, "replied")),
+        .where(
+          and(
+            eq(inboxMessagesTable.userId, userId),
+            ne(inboxMessagesTable.status, "replied"),
+          ),
+        ),
       db
         .select()
         .from(eventsTable)
-        .where(gte(eventsTable.startsAt, now))
+        .where(
+          and(eq(eventsTable.userId, userId), gte(eventsTable.startsAt, now)),
+        )
         .orderBy(asc(eventsTable.startsAt))
         .limit(1),
     ]);
@@ -102,7 +121,8 @@ router.get("/dashboard/summary", async (_req, res): Promise<void> => {
 });
 
 router.get("/dashboard/briefing", aiRateLimit, async (req, res): Promise<void> => {
-  const ctx = await buildAssistantContext();
+  const userId = req.user!.id;
+  const ctx = await buildAssistantContext(userId);
   let briefing = "";
   try {
     briefing = await generateText({
@@ -117,10 +137,5 @@ router.get("/dashboard/briefing", aiRateLimit, async (req, res): Promise<void> =
   }
   res.json({ briefing });
 });
-
-// Suppress unused imports
-void and;
-void lt;
-void eq;
 
 export default router;

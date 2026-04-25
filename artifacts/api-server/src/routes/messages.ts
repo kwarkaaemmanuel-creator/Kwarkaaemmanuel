@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { db, inboxMessagesTable } from "@workspace/db";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import {
   ListMessagesResponse,
   SuggestReplyParams,
@@ -13,15 +13,18 @@ import { aiRateLimit } from "../middlewares/rate-limit";
 
 const router: IRouter = Router();
 
-router.get("/messages", async (_req, res): Promise<void> => {
+router.get("/messages", async (req, res): Promise<void> => {
+  const userId = req.user!.id;
   const rows = await db
     .select()
     .from(inboxMessagesTable)
+    .where(eq(inboxMessagesTable.userId, userId))
     .orderBy(desc(inboxMessagesTable.receivedAt));
   res.json(ListMessagesResponse.parse(rows));
 });
 
 router.post("/messages/:id/suggest-reply", aiRateLimit, async (req, res): Promise<void> => {
+  const userId = req.user!.id;
   const params = SuggestReplyParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
@@ -30,13 +33,18 @@ router.post("/messages/:id/suggest-reply", aiRateLimit, async (req, res): Promis
   const [msg] = await db
     .select()
     .from(inboxMessagesTable)
-    .where(eq(inboxMessagesTable.id, params.data.id));
+    .where(
+      and(
+        eq(inboxMessagesTable.id, params.data.id),
+        eq(inboxMessagesTable.userId, userId),
+      ),
+    );
   if (!msg) {
     res.status(404).json({ error: "Not found" });
     return;
   }
 
-  const ctx = await buildAssistantContext();
+  const ctx = await buildAssistantContext(userId);
   let suggested = "";
   try {
     suggested = await generateText({
@@ -58,12 +66,18 @@ router.post("/messages/:id/suggest-reply", aiRateLimit, async (req, res): Promis
   const [updated] = await db
     .update(inboxMessagesTable)
     .set({ suggestedReply: suggested.trim(), status: "suggested" })
-    .where(eq(inboxMessagesTable.id, params.data.id))
+    .where(
+      and(
+        eq(inboxMessagesTable.id, params.data.id),
+        eq(inboxMessagesTable.userId, userId),
+      ),
+    )
     .returning();
   res.json(updated);
 });
 
 router.post("/messages/:id/send-reply", async (req, res): Promise<void> => {
+  const userId = req.user!.id;
   const params = SendReplyParams.safeParse(req.params);
   const body = SendReplyBody.safeParse(req.body);
   if (!params.success || !body.success) {
@@ -77,7 +91,12 @@ router.post("/messages/:id/send-reply", async (req, res): Promise<void> => {
       status: "replied",
       repliedAt: new Date(),
     })
-    .where(eq(inboxMessagesTable.id, params.data.id))
+    .where(
+      and(
+        eq(inboxMessagesTable.id, params.data.id),
+        eq(inboxMessagesTable.userId, userId),
+      ),
+    )
     .returning();
   if (!updated) {
     res.status(404).json({ error: "Not found" });

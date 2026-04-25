@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { db, chatMessagesTable, preferencesTable } from "@workspace/db";
-import { asc } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import {
   ListChatMessagesResponse,
   SendChatMessageBody,
@@ -12,15 +12,18 @@ import { aiRateLimit } from "../middlewares/rate-limit";
 
 const router: IRouter = Router();
 
-router.get("/assistant/chat", async (_req, res): Promise<void> => {
+router.get("/assistant/chat", async (req, res): Promise<void> => {
+  const userId = req.user!.id;
   const rows = await db
     .select()
     .from(chatMessagesTable)
+    .where(eq(chatMessagesTable.userId, userId))
     .orderBy(asc(chatMessagesTable.createdAt));
   res.json(ListChatMessagesResponse.parse(rows));
 });
 
 router.post("/assistant/chat", aiRateLimit, async (req, res): Promise<void> => {
+  const userId = req.user!.id;
   const parsed = SendChatMessageBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
@@ -30,15 +33,16 @@ router.post("/assistant/chat", aiRateLimit, async (req, res): Promise<void> => {
 
   const [userRow] = await db
     .insert(chatMessagesTable)
-    .values({ role: "user", content: userContent })
+    .values({ userId, role: "user", content: userContent })
     .returning();
 
   const history = await db
     .select()
     .from(chatMessagesTable)
+    .where(eq(chatMessagesTable.userId, userId))
     .orderBy(asc(chatMessagesTable.createdAt));
 
-  const ctx = await buildAssistantContext();
+  const ctx = await buildAssistantContext(userId);
 
   const messages = history.slice(-20).map((m) => ({
     role: m.role as "user" | "assistant",
@@ -65,7 +69,7 @@ router.post("/assistant/chat", aiRateLimit, async (req, res): Promise<void> => {
       if (content) {
         await db
           .insert(preferencesTable)
-          .values({ content, category: "learned" });
+          .values({ userId, content, category: "learned" });
       }
     }
     assistantText = assistantText.replace(/^REMEMBER:\s*.+$/gim, "").trim();
@@ -75,7 +79,7 @@ router.post("/assistant/chat", aiRateLimit, async (req, res): Promise<void> => {
 
   const [assistantRow] = await db
     .insert(chatMessagesTable)
-    .values({ role: "assistant", content: assistantText })
+    .values({ userId, role: "assistant", content: assistantText })
     .returning();
 
   res.json(
@@ -83,8 +87,11 @@ router.post("/assistant/chat", aiRateLimit, async (req, res): Promise<void> => {
   );
 });
 
-router.delete("/assistant/chat", async (_req, res): Promise<void> => {
-  await db.delete(chatMessagesTable);
+router.delete("/assistant/chat", async (req, res): Promise<void> => {
+  const userId = req.user!.id;
+  await db
+    .delete(chatMessagesTable)
+    .where(eq(chatMessagesTable.userId, userId));
   res.sendStatus(204);
 });
 

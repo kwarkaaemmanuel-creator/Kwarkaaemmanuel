@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { db, eventsTable } from "@workspace/db";
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import {
   ListEventsResponse,
   CreateEventBody,
@@ -12,22 +12,32 @@ import {
 
 const router: IRouter = Router();
 
-router.get("/events", async (_req, res): Promise<void> => {
-  const rows = await db.select().from(eventsTable).orderBy(asc(eventsTable.startsAt));
+router.get("/events", async (req, res): Promise<void> => {
+  const userId = req.user!.id;
+  const rows = await db
+    .select()
+    .from(eventsTable)
+    .where(eq(eventsTable.userId, userId))
+    .orderBy(asc(eventsTable.startsAt));
   res.json(ListEventsResponse.parse(rows));
 });
 
 router.post("/events", async (req, res): Promise<void> => {
+  const userId = req.user!.id;
   const parsed = CreateEventBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
-  const [row] = await db.insert(eventsTable).values(parsed.data).returning();
+  const [row] = await db
+    .insert(eventsTable)
+    .values({ ...parsed.data, userId })
+    .returning();
   res.status(201).json(row);
 });
 
 router.patch("/events/:id", async (req, res): Promise<void> => {
+  const userId = req.user!.id;
   const params = UpdateEventParams.safeParse(req.params);
   const body = UpdateEventBody.safeParse(req.body);
   if (!params.success || !body.success) {
@@ -37,7 +47,9 @@ router.patch("/events/:id", async (req, res): Promise<void> => {
   const [row] = await db
     .update(eventsTable)
     .set(body.data)
-    .where(eq(eventsTable.id, params.data.id))
+    .where(
+      and(eq(eventsTable.id, params.data.id), eq(eventsTable.userId, userId)),
+    )
     .returning();
   if (!row) {
     res.status(404).json({ error: "Not found" });
@@ -47,12 +59,17 @@ router.patch("/events/:id", async (req, res): Promise<void> => {
 });
 
 router.delete("/events/:id", async (req, res): Promise<void> => {
+  const userId = req.user!.id;
   const params = DeleteEventParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
     return;
   }
-  await db.delete(eventsTable).where(eq(eventsTable.id, params.data.id));
+  await db
+    .delete(eventsTable)
+    .where(
+      and(eq(eventsTable.id, params.data.id), eq(eventsTable.userId, userId)),
+    );
   res.sendStatus(204);
 });
 

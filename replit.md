@@ -6,7 +6,7 @@ Atlas is a calm, intelligent personal assistant that manages your schedule, mone
 - **Frontend**: `artifacts/assistant` — React + Vite, wouter routing, TanStack Query, shadcn/ui, served at `/`.
 - **API**: `artifacts/api-server` — Express + Pino, Drizzle ORM over Postgres, served at `/api`.
 - **Spec**: `lib/api-spec/openapi.yaml` drives generated React Query hooks and Zod validators.
-- **DB schema**: `lib/db/src/schema/index.ts` — users, chat_messages, events, tasks, transactions, inbox_messages, preferences, watchlist (FK to users, unique index on (user_id, ticker), nullable `notes` and `tag` columns).
+- **DB schema**: `lib/db/src/schema/index.ts` — users, plus per-user tables chat_messages, events, tasks, transactions, inbox_messages, preferences, watchlist. Every per-user table has a NOT NULL `user_id` FK to `users(id) ON DELETE CASCADE`, plus a btree index on `user_id` (watchlist instead has a compound unique index on (user_id, ticker)).
 - **AI**: Anthropic via Replit AI Integrations (`claude-haiku-4-5`). System prompt + injected user-data context lives in `artifacts/api-server/src/lib/context.ts`.
 
 ## Required Environment Secrets
@@ -24,7 +24,7 @@ All secrets are managed via Replit Secrets (never stored in source code):
 - **Authentication**: Per-user accounts (email + bcrypt-hashed password). Session cookie (`atlas_sess`) is the user id, signed with `SESSION_SECRET` via `cookie-parser`. Sessions last 7 days. `req.user` is populated by `requireSession` middleware which looks up the user from the cookie on every request.
 - **Public routes**: `GET /api/healthz`, `GET /api/auth/status`, `POST /api/auth/login`, `POST /api/auth/signup`, `POST /api/auth/logout`.
 - **Protected routes**: All other `/api/*` routes require a valid session. Any 401 response redirects the frontend to the login page.
-- **Per-user data**: Watchlist is scoped per user (FK + unique (user_id, ticker)). All watchlist routes filter and insert with `req.user.id`. Other tables (chat, tasks, events, transactions, messages, preferences) remain shared across users — see follow-ups for scoping the rest.
+- **Per-user data**: Every private table (watchlist, chat_messages, events, tasks, transactions, inbox_messages, preferences) is scoped per user via a NOT NULL `user_id` FK with cascade delete. Every read, insert, update, and delete in `routes/{assistant,events,tasks,transactions,messages,preferences,dashboard,watchlist}.ts` filters by `req.user.id`. The AI context builder in `lib/context.ts` takes `userId` and only pulls that user's events/tasks/transactions/preferences. New accounts start completely empty.
 - **Rate limiting**: 120 req/min globally; 15 req/min on AI-backed endpoints (`POST /assistant/chat`, `POST /messages/:id/suggest-reply`, `GET /dashboard/briefing`, `GET /stocks/:ticker/analysis`); 10 failed attempts per 15 min on both `POST /auth/login` and `POST /auth/signup`.
 - **Input limits**: 50 kb request body; chat content max 4000 chars; reply text max 2000 chars.
 - **CORS**: Restricted to `https://${REPLIT_DEV_DOMAIN}` with `credentials: true`.
