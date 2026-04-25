@@ -124,6 +124,48 @@ const SUGGESTIONS = ["AAPL", "MSFT", "NVDA", "GOOGL", "TSLA", "AMZN"];
 
 type WatchlistList = WatchlistItem[];
 
+const UNTAGGED_KEY = "__untagged__";
+const TAG_FILTER_STORAGE_KEY = "stocks.watchlist.tagFilter";
+const COLLAPSED_GROUPS_STORAGE_KEY = "stocks.watchlist.collapsedGroups";
+
+function useSessionState<T>(
+  key: string,
+  initial: T,
+  parse: (raw: string) => T,
+  serialize: (value: T) => string,
+): [T, (value: T | ((prev: T) => T)) => void] {
+  const [value, setValue] = useState<T>(() => {
+    if (typeof window === "undefined") return initial;
+    try {
+      const raw = window.sessionStorage.getItem(key);
+      return raw === null ? initial : parse(raw);
+    } catch {
+      return initial;
+    }
+  });
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      window.sessionStorage.setItem(key, serialize(value));
+    } catch {
+      // ignore quota / privacy-mode errors
+    }
+  }, [key, value, serialize]);
+  return [value, setValue];
+}
+
+const parseString = (raw: string) => raw;
+const serializeString = (v: string) => v;
+const parseStringArray = (raw: string): string[] => {
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((v) => typeof v === "string") : [];
+  } catch {
+    return [];
+  }
+};
+const serializeStringArray = (v: string[]) => JSON.stringify(v);
+
 export default function Stocks() {
   const qc = useQueryClient();
   const [ticker, setTicker] = useState<string>("AAPL");
@@ -225,6 +267,69 @@ export default function Stocks() {
     [watchlist.data],
   );
 
+  const [tagFilter, setTagFilter] = useSessionState<string>(
+    TAG_FILTER_STORAGE_KEY,
+    "",
+    parseString,
+    serializeString,
+  );
+  const [collapsedGroups, setCollapsedGroups] = useSessionState<string[]>(
+    COLLAPSED_GROUPS_STORAGE_KEY,
+    [],
+    parseStringArray,
+    serializeStringArray,
+  );
+
+  const availableTags = useMemo(() => {
+    const set = new Set<string>();
+    for (const w of watchlist.data ?? []) {
+      const t = (w.tag ?? "").trim();
+      if (t) set.add(t);
+    }
+    return Array.from(set).sort((a, b) =>
+      a.localeCompare(b, undefined, { sensitivity: "base" }),
+    );
+  }, [watchlist.data]);
+
+  // Reset filter if the user-selected tag no longer exists on any item.
+  useEffect(() => {
+    if (tagFilter && !availableTags.includes(tagFilter)) {
+      setTagFilter("");
+    }
+  }, [tagFilter, availableTags, setTagFilter]);
+
+  const filteredWatchlist = useMemo(() => {
+    const all = watchlist.data ?? [];
+    if (!tagFilter) return all;
+    return all.filter((w) => (w.tag ?? "").trim() === tagFilter);
+  }, [watchlist.data, tagFilter]);
+
+  const groupedWatchlist = useMemo(() => {
+    const all = watchlist.data ?? [];
+    const buckets = new Map<string, WatchlistItem[]>();
+    for (const item of all) {
+      const t = (item.tag ?? "").trim();
+      const key = t || UNTAGGED_KEY;
+      const arr = buckets.get(key);
+      if (arr) arr.push(item);
+      else buckets.set(key, [item]);
+    }
+    const tagKeys = Array.from(buckets.keys())
+      .filter((k) => k !== UNTAGGED_KEY)
+      .sort((a, b) =>
+        a.localeCompare(b, undefined, { sensitivity: "base" }),
+      );
+    const order = [...tagKeys];
+    if (buckets.has(UNTAGGED_KEY)) order.push(UNTAGGED_KEY);
+    return order.map((key) => ({ key, items: buckets.get(key) ?? [] }));
+  }, [watchlist.data]);
+
+  const toggleGroup = (key: string) => {
+    setCollapsedGroups((prev) =>
+      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key],
+    );
+  };
+
   return (
     <div className="h-full overflow-y-auto">
       <div className="p-6 md:p-8">
@@ -297,20 +402,145 @@ export default function Stocks() {
                     Star a ticker to add it here.
                   </div>
                 ) : (
-                  <ul className="space-y-1">
-                    {(watchlist.data ?? []).map((item) => (
-                      <WatchlistEntry
-                        key={item.id}
-                        item={item}
-                        active={ticker === item.ticker}
-                        onSelect={() => setTicker(item.ticker)}
-                        onRemove={() => removeWatch.mutate({ id: item.id })}
-                        onSave={(data) =>
-                          updateWatch.mutate({ id: item.id, data })
-                        }
-                      />
-                    ))}
-                  </ul>
+                  <>
+                    {availableTags.length > 0 && (
+                      <div
+                        className="flex flex-wrap gap-1.5 mb-2"
+                        role="group"
+                        aria-label="Filter watchlist by tag"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setTagFilter("")}
+                          className={`px-2 py-0.5 text-[11px] rounded-full border transition-colors ${
+                            tagFilter === ""
+                              ? "bg-primary text-primary-foreground border-primary"
+                              : "border-border text-muted-foreground hover:border-primary/50"
+                          }`}
+                          aria-pressed={tagFilter === ""}
+                          data-testid="watchlist-filter-all"
+                        >
+                          All
+                        </button>
+                        {availableTags.map((t) => (
+                          <button
+                            key={t}
+                            type="button"
+                            onClick={() => setTagFilter(t)}
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] rounded-full border transition-colors max-w-[140px] ${
+                              tagFilter === t
+                                ? "bg-primary text-primary-foreground border-primary"
+                                : "border-border text-muted-foreground hover:border-primary/50"
+                            }`}
+                            aria-pressed={tagFilter === t}
+                            title={t}
+                            data-testid={`watchlist-filter-tag-${t}`}
+                          >
+                            <TagIcon className="h-2.5 w-2.5 shrink-0" />
+                            <span className="truncate">{t}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    {tagFilter ? (
+                      filteredWatchlist.length === 0 ? (
+                        <div
+                          className="text-xs text-muted-foreground py-2"
+                          data-testid="watchlist-filtered-empty"
+                        >
+                          No tickers tagged "{tagFilter}".
+                        </div>
+                      ) : (
+                        <ul className="space-y-1" data-testid="watchlist-filtered-list">
+                          {filteredWatchlist.map((item) => (
+                            <WatchlistEntry
+                              key={item.id}
+                              item={item}
+                              active={ticker === item.ticker}
+                              onSelect={() => setTicker(item.ticker)}
+                              onRemove={() =>
+                                removeWatch.mutate({ id: item.id })
+                              }
+                              onSave={(data) =>
+                                updateWatch.mutate({ id: item.id, data })
+                              }
+                            />
+                          ))}
+                        </ul>
+                      )
+                    ) : groupedWatchlist.length <= 1 ? (
+                      <ul className="space-y-1">
+                        {(watchlist.data ?? []).map((item) => (
+                          <WatchlistEntry
+                            key={item.id}
+                            item={item}
+                            active={ticker === item.ticker}
+                            onSelect={() => setTicker(item.ticker)}
+                            onRemove={() => removeWatch.mutate({ id: item.id })}
+                            onSave={(data) =>
+                              updateWatch.mutate({ id: item.id, data })
+                            }
+                          />
+                        ))}
+                      </ul>
+                    ) : (
+                      <div className="space-y-3">
+                        {groupedWatchlist.map(({ key, items }) => {
+                          const isUntagged = key === UNTAGGED_KEY;
+                          const collapsed = collapsedGroups.includes(key);
+                          const label = isUntagged ? "Untagged" : key;
+                          const testKey = isUntagged ? "untagged" : key;
+                          return (
+                            <div key={key} data-testid={`watchlist-group-${testKey}`}>
+                              <button
+                                type="button"
+                                onClick={() => toggleGroup(key)}
+                                className="w-full flex items-center gap-1 text-[11px] uppercase tracking-wider text-muted-foreground hover:text-foreground transition-colors mb-1.5"
+                                aria-expanded={!collapsed}
+                                data-testid={`watchlist-group-toggle-${testKey}`}
+                              >
+                                {collapsed ? (
+                                  <ChevronRight className="h-3 w-3" />
+                                ) : (
+                                  <ChevronDown className="h-3 w-3" />
+                                )}
+                                {!isUntagged && (
+                                  <TagIcon className="h-2.5 w-2.5" />
+                                )}
+                                <span className="truncate" title={label}>
+                                  {label}
+                                </span>
+                                <span className="ml-1 normal-case tracking-normal text-muted-foreground/70">
+                                  ({items.length})
+                                </span>
+                              </button>
+                              {!collapsed && (
+                                <ul className="space-y-1">
+                                  {items.map((item) => (
+                                    <WatchlistEntry
+                                      key={item.id}
+                                      item={item}
+                                      active={ticker === item.ticker}
+                                      onSelect={() => setTicker(item.ticker)}
+                                      onRemove={() =>
+                                        removeWatch.mutate({ id: item.id })
+                                      }
+                                      onSave={(data) =>
+                                        updateWatch.mutate({
+                                          id: item.id,
+                                          data,
+                                        })
+                                      }
+                                    />
+                                  ))}
+                                </ul>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </>
                 )}
               </div>
             </aside>
