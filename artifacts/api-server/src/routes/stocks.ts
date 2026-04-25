@@ -88,6 +88,9 @@ router.get("/stocks/:ticker/quote", async (req, res): Promise<void> => {
       nextEarningsDate: data.nextEarningsDate
         ? data.nextEarningsDate.toISOString()
         : null,
+      sectorMediansAsOf: data.sectorMediansAsOf
+        ? data.sectorMediansAsOf.toISOString()
+        : null,
     });
   } catch (err) {
     if (err instanceof TickerNotFoundError) {

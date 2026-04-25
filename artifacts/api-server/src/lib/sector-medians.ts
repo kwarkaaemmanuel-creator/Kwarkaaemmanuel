@@ -64,6 +64,7 @@ type SectorMediansEntry = {
 };
 
 const liveCache: Record<string, SectorMediansEntry> = {};
+const liveRefreshedAt: Record<string, Date> = {};
 let lastRefreshAt: Date | null = null;
 let refreshInFlight: Promise<void> | null = null;
 let scheduledTimer: NodeJS.Timeout | null = null;
@@ -131,6 +132,7 @@ async function runRefresh(): Promise<void> {
       const result = await computeSectorMedians(sector, tickers);
       if (result.pe !== null || result.revenueGrowth !== null) {
         liveCache[sector] = result;
+        liveRefreshedAt[sector] = new Date();
         updatedSectors += 1;
       } else {
         logger.warn(
@@ -160,18 +162,27 @@ export async function refreshSectorMedians(): Promise<void> {
 
 export function getSectorMedians(
   sector: string | null,
-): { pe: number | null; revenueGrowth: number | null } {
-  if (!sector) return { pe: null, revenueGrowth: null };
+): {
+  pe: number | null;
+  revenueGrowth: number | null;
+  refreshedAt: Date | null;
+} {
+  if (!sector) return { pe: null, revenueGrowth: null, refreshedAt: null };
   const live = liveCache[sector];
   if (live) {
     return {
       pe: live.pe,
       revenueGrowth: live.revenueGrowth,
+      refreshedAt: liveRefreshedAt[sector] ?? null,
     };
   }
   const fallback = STATIC_DEFAULTS[sector];
-  if (!fallback) return { pe: null, revenueGrowth: null };
-  return { pe: fallback.pe, revenueGrowth: fallback.revenueGrowth };
+  if (!fallback) return { pe: null, revenueGrowth: null, refreshedAt: null };
+  return {
+    pe: fallback.pe,
+    revenueGrowth: fallback.revenueGrowth,
+    refreshedAt: null,
+  };
 }
 
 export function getSectorMediansMeta(): {

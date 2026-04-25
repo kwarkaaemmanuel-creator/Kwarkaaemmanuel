@@ -564,6 +564,12 @@ export const GetStockQuoteResponse = zod.object({
     .describe(
       "Approximate revenue growth median for the company's sector, in percent",
     ),
+  sectorMediansAsOf: zod.coerce
+    .date()
+    .nullish()
+    .describe(
+      "Timestamp of the most recent successful sector medians refresh for this company's sector. Null when only the static fallback is in use.",
+    ),
   targetMeanPrice: zod
     .number()
     .nullish()

@@ -907,6 +907,11 @@ components:
           type: number
           nullable: true
           description: Approximate revenue growth median for the company's sector, in percent
+        sectorMediansAsOf:
+          type: string
+          format: date-time
+          nullable: true
+          description: Timestamp of the most recent successful sector medians refresh for this company's sector. Null when only the static fallback is in use.
         targetMeanPrice:
           type: number
           nullable: true

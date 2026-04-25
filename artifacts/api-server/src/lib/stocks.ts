@@ -95,6 +95,7 @@ export type StockQuoteData = {
   marketState: string | null;
   sectorMedianPE: number | null;
   sectorMedianRevenueGrowth: number | null;
+  sectorMediansAsOf: Date | null;
   targetMeanPrice: number | null;
   targetLowPrice: number | null;
   targetHighPrice: number | null;
@@ -363,6 +364,7 @@ export async function fetchQuote(rawTicker: string): Promise<StockQuoteData> {
     marketState: (price.marketState as string | undefined) ?? null,
     sectorMedianPE: sectorMedians.pe,
     sectorMedianRevenueGrowth: sectorMedians.revenueGrowth,
+    sectorMediansAsOf: sectorMedians.refreshedAt,
     targetMeanPrice: num(fin.targetMeanPrice),
     targetLowPrice: num(fin.targetLowPrice),
     targetHighPrice: num(fin.targetHighPrice),

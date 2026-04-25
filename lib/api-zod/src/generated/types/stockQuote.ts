@@ -52,6 +52,8 @@ export interface StockQuote {
   sectorMedianPE?: number | null;
   /** Approximate revenue growth median for the company's sector, in percent */
   sectorMedianRevenueGrowth?: number | null;
+  /** Timestamp of the most recent successful sector medians refresh for this company's sector. Null when only the static fallback is in use. */
+  sectorMediansAsOf?: Date | null;
   /** Consensus analyst mean price target */
   targetMeanPrice?: number | null;
   /** Lowest analyst price target */

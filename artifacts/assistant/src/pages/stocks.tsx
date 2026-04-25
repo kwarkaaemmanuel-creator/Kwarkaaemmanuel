@@ -50,7 +50,7 @@ import {
   TrendingUp,
   Users,
 } from "lucide-react";
-import { format } from "date-fns";
+import { format, formatDistanceToNow } from "date-fns";
 
 const fmtMoney = (n: number | null | undefined): string => {
   if (n === null || n === undefined || !Number.isFinite(n)) return "N/A";
@@ -976,6 +976,7 @@ function TickerView({
         revenueGrowth={q.revenueGrowth}
         sectorMedianPE={q.sectorMedianPE}
         sectorMedianRevenueGrowth={q.sectorMedianRevenueGrowth}
+        sectorMediansAsOf={q.sectorMediansAsOf}
       />
 
       <AnalystView
@@ -1149,30 +1150,71 @@ export function SectorComparison({
   revenueGrowth,
   sectorMedianPE,
   sectorMedianRevenueGrowth,
+  sectorMediansAsOf,
 }: {
   sector: string | null | undefined;
   trailingPE: number | null | undefined;
   revenueGrowth: number | null | undefined;
   sectorMedianPE: number | null | undefined;
   sectorMedianRevenueGrowth: number | null | undefined;
+  sectorMediansAsOf?: Date | string | null | undefined;
 }) {
   const haveAny =
     (sectorMedianPE !== null && sectorMedianPE !== undefined) ||
     (sectorMedianRevenueGrowth !== null && sectorMedianRevenueGrowth !== undefined);
   if (!haveAny) return null;
 
+  const refreshedAt =
+    sectorMediansAsOf instanceof Date
+      ? sectorMediansAsOf
+      : typeof sectorMediansAsOf === "string" && sectorMediansAsOf.length > 0
+        ? new Date(sectorMediansAsOf)
+        : null;
+  const refreshedAtValid =
+    refreshedAt !== null && !Number.isNaN(refreshedAt.getTime())
+      ? refreshedAt
+      : null;
+  const STALE_THRESHOLD_MS = 48 * 60 * 60 * 1000;
+  const isStale =
+    refreshedAtValid !== null &&
+    Date.now() - refreshedAtValid.getTime() > STALE_THRESHOLD_MS;
+
   return (
     <div
       className="bg-card border border-border rounded-lg p-5"
       data-testid="sector-comparison"
     >
-      <div className="flex items-center gap-2 mb-1">
+      <div className="flex items-center gap-2 mb-1 flex-wrap">
         <Scale className="h-4 w-4 text-muted-foreground" />
         <h2 className="font-serif text-lg">vs sector</h2>
+        {refreshedAtValid ? (
+          <span
+            className={`text-[11px] ml-auto ${
+              isStale ? "text-amber-700" : "text-muted-foreground"
+            }`}
+            title={format(refreshedAtValid, "PPpp")}
+            data-testid="sector-refreshed-at"
+          >
+            {isStale ? "Stale · " : ""}Refreshed{" "}
+            {formatDistanceToNow(refreshedAtValid, { addSuffix: true })}
+          </span>
+        ) : null}
       </div>
       <p className="text-xs text-muted-foreground mb-4">
         How this company compares against {sector ?? "sector"} medians, refreshed
         once a day from a basket of representative tickers in each sector.
+        {isStale ? (
+          <>
+            {" "}
+            <span
+              className="text-amber-700"
+              data-testid="sector-stale-hint"
+            >
+              Live data hasn&apos;t refreshed in over 48 hours — Yahoo Finance
+              may be unreachable.
+            </span>
+          </>
+        ) : null}
       </p>
       <div className="grid sm:grid-cols-2 gap-4">
         <SectorRow

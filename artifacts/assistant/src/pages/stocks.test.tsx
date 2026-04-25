@@ -122,6 +122,7 @@ describe("Stocks page — missing Yahoo data", () => {
       revenueGrowth: null,
       sectorMedianPE: null,
       sectorMedianRevenueGrowth: null,
+      sectorMediansAsOf: null,
       ...allNullProps,
     };
 
@@ -138,6 +139,7 @@ describe("Stocks page — missing Yahoo data", () => {
           revenueGrowth={quoteWithNoCoverage.revenueGrowth}
           sectorMedianPE={quoteWithNoCoverage.sectorMedianPE}
           sectorMedianRevenueGrowth={quoteWithNoCoverage.sectorMedianRevenueGrowth}
+          sectorMediansAsOf={quoteWithNoCoverage.sectorMediansAsOf}
         />
         <AnalystView {...quoteWithNoCoverage} />
       </div>,
@@ -155,6 +157,75 @@ describe("Stocks page — missing Yahoo data", () => {
     expect(html).not.toContain("Analyst view");
     expect(html).not.toContain("vs sector");
     expect(html).not.toContain("Next earnings");
+  });
+
+  describe("SectorComparison — refresh timestamp", () => {
+    // The "vs sector" panel surfaces when the sector medians basket was last
+    // refreshed so users can trust the comparison and notice when Yahoo has
+    // been unreachable for a while.
+    const baseProps = {
+      sector: "Technology",
+      trailingPE: 30,
+      revenueGrowth: 10,
+      sectorMedianPE: 25,
+      sectorMedianRevenueGrowth: 8,
+    };
+
+    it("renders a 'Refreshed ... ago' pill (and no stale hint) for fresh data", () => {
+      // 2 hours old — well under the 48h stale threshold.
+      const fresh = new Date(Date.now() - 2 * 60 * 60 * 1000);
+      const html = renderToString(
+        <SectorComparison {...baseProps} sectorMediansAsOf={fresh} />,
+      );
+      expect(html).toContain('data-testid="sector-comparison"');
+      expect(html).toContain('data-testid="sector-refreshed-at"');
+      // Relative phrasing from date-fns; we don't pin the exact wording, just
+      // that it's surfaced and labeled as a refresh.
+      expect(html).toContain("Refreshed");
+      expect(html).toContain("ago");
+      // Fresh data should not show a stale prefix or hint.
+      expect(html).not.toContain("Stale");
+      expect(html).not.toContain('data-testid="sector-stale-hint"');
+    });
+
+    it("flags data older than 48 hours as stale with a subtle hint", () => {
+      // 3 days old — comfortably past the 48h cutoff.
+      const stale = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000);
+      const html = renderToString(
+        <SectorComparison {...baseProps} sectorMediansAsOf={stale} />,
+      );
+      expect(html).toContain('data-testid="sector-comparison"');
+      expect(html).toContain('data-testid="sector-refreshed-at"');
+      expect(html).toContain("Stale");
+      expect(html).toContain('data-testid="sector-stale-hint"');
+      // The stale copy explains *why* it might be stale so users have context.
+      expect(html).toContain("Yahoo Finance");
+    });
+
+    it("hides the refresh pill entirely when no timestamp is available (static fallback)", () => {
+      // When only the static fallback is in use, the timestamp is null and
+      // the panel should still render the comparison without claiming a
+      // bogus refresh time.
+      const html = renderToString(
+        <SectorComparison {...baseProps} sectorMediansAsOf={null} />,
+      );
+      expect(html).toContain('data-testid="sector-comparison"');
+      expect(html).not.toContain('data-testid="sector-refreshed-at"');
+      expect(html).not.toContain("Refreshed");
+      expect(html).not.toContain('data-testid="sector-stale-hint"');
+    });
+
+    it("accepts an ISO 8601 string from the API (not just a Date object)", () => {
+      // The serialized API response delivers the timestamp as an ISO string,
+      // so the component must handle that shape too without crashing or
+      // mis-parsing.
+      const fresh = new Date(Date.now() - 30 * 60 * 1000).toISOString();
+      const html = renderToString(
+        <SectorComparison {...baseProps} sectorMediansAsOf={fresh} />,
+      );
+      expect(html).toContain('data-testid="sector-refreshed-at"');
+      expect(html).toContain("Refreshed");
+    });
   });
 
   it("still hides the earnings badge when only the market state is missing", () => {
