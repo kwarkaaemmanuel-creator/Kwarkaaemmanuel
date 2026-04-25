@@ -74,7 +74,7 @@ export default function Chat() {
             <Bot className="h-5 w-5" />
           </div>
           <div>
-            <h2 className="font-serif text-lg font-medium leading-none mb-1">Atlas</h2>
+            <h2 className="font-serif text-lg font-medium leading-none mb-1">Mashwave Ai App</h2>
             <p className="text-xs text-muted-foreground flex items-center gap-1.5">
               <span className="w-1.5 h-1.5 rounded-full bg-green-500 inline-block animate-pulse" />
               Online
@@ -102,7 +102,7 @@ export default function Chat() {
               <EmptyState 
                 icon={MessageSquare}
                 title="Start a conversation"
-                description="Atlas remembers your preferences and helps you manage your schedule, money, and tasks."
+                description="Mashwave Ai remembers your preferences and helps you manage your schedule, money, and tasks."
               />
             </div>
           ) : (
@@ -148,7 +148,7 @@ export default function Chat() {
             <Input
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Ask Atlas to add a task, check schedule, or draft an email..."
+              placeholder="Ask Mashwave Ai to add a task, check schedule, or draft an email..."
               className="flex-1 rounded-full px-6 py-6 bg-muted/50 border-transparent focus-visible:ring-primary shadow-inner text-base"
               disabled={sendMsg.isPending}
             />

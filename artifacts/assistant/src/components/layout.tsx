@@ -19,7 +19,7 @@ import type { AuthUser } from "@workspace/api-client-react";
 
 const NAV_ITEMS = [
   { href: "/", label: "Today", icon: Home },
-  { href: "/chat", label: "Atlas Chat", icon: MessageSquare },
+  { href: "/chat", label: "Mashwave Ai Chat", icon: MessageSquare },
   { href: "/schedule", label: "Schedule", icon: Calendar },
   { href: "/tasks", label: "Tasks", icon: CheckSquare },
   { href: "/money", label: "Money", icon: Wallet },
@@ -112,7 +112,7 @@ export function Layout({ children, user, onLogout }: LayoutProps) {
             <div className="h-8 w-8 rounded-full bg-primary flex items-center justify-center shadow-inner">
               <span className="text-primary-foreground font-serif font-bold text-lg leading-none">A</span>
             </div>
-            <h1 className="font-serif text-xl font-semibold tracking-tight text-sidebar-foreground">Atlas</h1>
+            <h1 className="font-serif text-xl font-semibold tracking-tight text-sidebar-foreground">Mashwave Ai App</h1>
           </div>
           <NavLinks />
           <div className="mt-auto pt-6">
@@ -127,7 +127,7 @@ export function Layout({ children, user, onLogout }: LayoutProps) {
           <div className="h-8 w-8 rounded-full bg-primary flex items-center justify-center shadow-inner">
             <span className="text-primary-foreground font-serif font-bold text-lg leading-none">A</span>
           </div>
-          <h1 className="font-serif text-xl font-semibold tracking-tight">Atlas</h1>
+          <h1 className="font-serif text-xl font-semibold tracking-tight">Mashwave Ai App</h1>
         </div>
         <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
           <SheetTrigger asChild>

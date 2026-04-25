@@ -88,7 +88,7 @@ export default function LoginPage({ onLoginSuccess }: LoginPageProps) {
           <div className="p-3 rounded-full bg-primary/10">
             <Bot className="h-8 w-8 text-primary" />
           </div>
-          <h1 className="text-2xl font-semibold tracking-tight">Atlas</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Mashwave Ai App</h1>
           <p className="text-sm text-muted-foreground text-center">
             {mode === "login"
               ? "Welcome back. Sign in to your account."

@@ -1,6 +1,6 @@
-# Atlas — AI Personal Assistant
+# Mashwave Ai App
 
-Atlas is a calm, intelligent personal assistant that manages your schedule, money, tasks, and conversations. It learns your habits over time and drafts replies to your incoming messages.
+Mashwave Ai App (formerly "Atlas") is a calm, intelligent personal assistant that manages your schedule, money, tasks, and conversations. It learns your habits over time and drafts replies to your incoming messages. Note: the session cookie name `atlas_sess` and the seeded owner email `owner@atlas.local` remain as legacy identifiers — do not rename them or existing sessions / the bootstrap user will break.
 
 ## Architecture
 - **Frontend**: `artifacts/assistant` — React + Vite, wouter routing, TanStack Query, shadcn/ui, served at `/`.

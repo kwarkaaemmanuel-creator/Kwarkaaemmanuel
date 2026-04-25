@@ -41,7 +41,7 @@ export default function Inbox() {
         <div className="p-6 border-b border-border">
           <h1 className="font-serif text-2xl">Inbox</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Atlas drafts replies for you
+            Mashwave Ai drafts replies for you
           </p>
         </div>
         <div>
@@ -149,13 +149,13 @@ export default function Inbox() {
                     }}
                   >
                     <Sparkles className="h-3.5 w-3.5 mr-1.5" />
-                    {suggest.isPending ? "Drafting..." : "Atlas, draft this"}
+                    {suggest.isPending ? "Drafting..." : "Mashwave Ai, draft this"}
                   </Button>
                 </div>
                 <Textarea
                   value={draft || selected.suggestedReply || ""}
                   onChange={(e) => setDraft(e.target.value)}
-                  placeholder="Write a reply, or let Atlas draft one..."
+                  placeholder="Write a reply, or let Mashwave Ai draft one..."
                   className="min-h-[100px] resize-none"
                 />
                 <div className="flex justify-end mt-3">

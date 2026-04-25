@@ -117,7 +117,7 @@ export default function ProfilePage() {
         <div>
           <h1 className="font-serif text-3xl">Profile & account</h1>
           <p className="text-sm text-muted-foreground mt-2">
-            Update how Atlas addresses you and rotate your password.
+            Update how Mashwave Ai addresses you and rotate your password.
           </p>
         </div>
 
@@ -148,7 +148,7 @@ export default function ProfilePage() {
                 id="displayName"
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
-                placeholder="What should Atlas call you?"
+                placeholder="What should Mashwave Ai call you?"
                 maxLength={MAX_DISPLAY_NAME_LEN}
                 data-testid="profile-display-name"
               />

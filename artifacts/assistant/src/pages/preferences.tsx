@@ -32,9 +32,9 @@ export default function Preferences() {
     <div className="h-full overflow-y-auto p-8">
       <div className="max-w-2xl mx-auto">
         <div className="mb-8">
-          <h1 className="font-serif text-3xl">What Atlas knows about you</h1>
+          <h1 className="font-serif text-3xl">What Mashwave Ai knows about you</h1>
           <p className="text-sm text-muted-foreground mt-2">
-            Atlas learns from your conversations and uses these to give you better
+            Mashwave Ai learns from your conversations and uses these to give you better
             answers. You can add or remove anything here.
           </p>
         </div>
@@ -67,7 +67,7 @@ export default function Preferences() {
         {manual.length > 0 && (
           <div className="mb-8">
             <h2 className="text-xs uppercase tracking-wider text-muted-foreground mb-3">
-              You told Atlas
+              You told Mashwave Ai
             </h2>
             <div className="space-y-2">
               {manual.map((p) => (
@@ -119,7 +119,7 @@ export default function Preferences() {
 
         {prefs.length === 0 && (
           <div className="text-center py-12 text-muted-foreground text-sm">
-            Atlas hasn't learned anything about you yet. Chat for a bit, or add
+            Mashwave Ai hasn't learned anything about you yet. Chat for a bit, or add
             preferences above.
           </div>
         )}
