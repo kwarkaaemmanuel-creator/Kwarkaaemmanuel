@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import {
   useUpdateProfile,
   useChangePassword,
+  useSetPassword,
 } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -51,22 +52,42 @@ export default function ProfilePage() {
     },
   });
 
+  const hasPassword = user.hasPassword;
+
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [passwordError, setPasswordError] = useState<string | null>(null);
 
+  function clearPasswordFields() {
+    setCurrentPassword("");
+    setNewPassword("");
+    setConfirmPassword("");
+  }
+
   const changePassword = useChangePassword({
     mutation: {
       onSuccess: () => {
         setPasswordError(null);
-        setCurrentPassword("");
-        setNewPassword("");
-        setConfirmPassword("");
+        clearPasswordFields();
         toast({ title: "Password changed" });
       },
       onError: (err) => {
         setPasswordError(extractError(err) ?? "Could not change password.");
+      },
+    },
+  });
+
+  const setPasswordMutation = useSetPassword({
+    mutation: {
+      onSuccess: () => {
+        setPasswordError(null);
+        clearPasswordFields();
+        setUser({ ...user, hasPassword: true });
+        toast({ title: "Password set" });
+      },
+      onError: (err) => {
+        setPasswordError(extractError(err) ?? "Could not set password.");
       },
     },
   });
@@ -108,6 +129,24 @@ export default function ProfilePage() {
     }
     changePassword.mutate({
       data: { currentPassword, newPassword },
+    });
+  }
+
+  function handleSetPassword(e: React.FormEvent) {
+    e.preventDefault();
+    setPasswordError(null);
+    if (newPassword.length < MIN_PASSWORD_LEN) {
+      setPasswordError(
+        `Password must be at least ${MIN_PASSWORD_LEN} characters.`,
+      );
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordError("Passwords do not match.");
+      return;
+    }
+    setPasswordMutation.mutate({
+      data: { newPassword },
     });
   }
 
@@ -180,74 +219,135 @@ export default function ProfilePage() {
           </form>
         </section>
 
-        <section
-          className="bg-card border border-border rounded-lg p-6"
-          data-testid="password-section"
-        >
-          <h2 className="font-serif text-xl mb-1">Change password</h2>
-          <p className="text-sm text-muted-foreground mb-4">
-            You'll stay signed in on this device after changing your password.
-          </p>
+        {hasPassword ? (
+          <section
+            className="bg-card border border-border rounded-lg p-6"
+            data-testid="password-section"
+          >
+            <h2 className="font-serif text-xl mb-1">Change password</h2>
+            <p className="text-sm text-muted-foreground mb-4">
+              You'll stay signed in on this device after changing your password.
+            </p>
 
-          <form onSubmit={handleChangePassword} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="currentPassword">Current password</Label>
-              <Input
-                id="currentPassword"
-                type="password"
-                value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
-                autoComplete="current-password"
-                data-testid="password-current"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="newPassword">New password</Label>
-              <Input
-                id="newPassword"
-                type="password"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                autoComplete="new-password"
-                minLength={MIN_PASSWORD_LEN}
-                data-testid="password-new"
-              />
-              <p className="text-xs text-muted-foreground">
-                At least {MIN_PASSWORD_LEN} characters.
-              </p>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="confirmPassword">Confirm new password</Label>
-              <Input
-                id="confirmPassword"
-                type="password"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                autoComplete="new-password"
-                data-testid="password-confirm"
-              />
-            </div>
+            <form onSubmit={handleChangePassword} className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="currentPassword">Current password</Label>
+                <Input
+                  id="currentPassword"
+                  type="password"
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  autoComplete="current-password"
+                  data-testid="password-current"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="newPassword">New password</Label>
+                <Input
+                  id="newPassword"
+                  type="password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  autoComplete="new-password"
+                  minLength={MIN_PASSWORD_LEN}
+                  data-testid="password-new"
+                />
+                <p className="text-xs text-muted-foreground">
+                  At least {MIN_PASSWORD_LEN} characters.
+                </p>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="confirmPassword">Confirm new password</Label>
+                <Input
+                  id="confirmPassword"
+                  type="password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  autoComplete="new-password"
+                  data-testid="password-confirm"
+                />
+              </div>
 
-            {passwordError ? (
-              <p
-                className="text-sm text-destructive"
-                data-testid="password-error"
-              >
-                {passwordError}
-              </p>
-            ) : null}
+              {passwordError ? (
+                <p
+                  className="text-sm text-destructive"
+                  data-testid="password-error"
+                >
+                  {passwordError}
+                </p>
+              ) : null}
 
-            <div className="flex justify-end">
-              <Button
-                type="submit"
-                disabled={changePassword.isPending}
-                data-testid="password-submit"
-              >
-                {changePassword.isPending ? "Updating…" : "Update password"}
-              </Button>
-            </div>
-          </form>
-        </section>
+              <div className="flex justify-end">
+                <Button
+                  type="submit"
+                  disabled={changePassword.isPending}
+                  data-testid="password-submit"
+                >
+                  {changePassword.isPending ? "Updating…" : "Update password"}
+                </Button>
+              </div>
+            </form>
+          </section>
+        ) : (
+          <section
+            className="bg-card border border-border rounded-lg p-6"
+            data-testid="set-password-section"
+          >
+            <h2 className="font-serif text-xl mb-1">Set a password</h2>
+            <p className="text-sm text-muted-foreground mb-4">
+              You signed in with Google, so your account doesn't have a password
+              yet. Set one to keep email + password sign-in as a backup.
+            </p>
+
+            <form onSubmit={handleSetPassword} className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="newPassword">New password</Label>
+                <Input
+                  id="newPassword"
+                  type="password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  autoComplete="new-password"
+                  minLength={MIN_PASSWORD_LEN}
+                  data-testid="set-password-new"
+                />
+                <p className="text-xs text-muted-foreground">
+                  At least {MIN_PASSWORD_LEN} characters.
+                </p>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="confirmPassword">Confirm new password</Label>
+                <Input
+                  id="confirmPassword"
+                  type="password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  autoComplete="new-password"
+                  data-testid="set-password-confirm"
+                />
+              </div>
+
+              {passwordError ? (
+                <p
+                  className="text-sm text-destructive"
+                  data-testid="set-password-error"
+                >
+                  {passwordError}
+                </p>
+              ) : null}
+
+              <div className="flex justify-end">
+                <Button
+                  type="submit"
+                  disabled={setPasswordMutation.isPending}
+                  data-testid="set-password-submit"
+                >
+                  {setPasswordMutation.isPending ? "Saving…" : "Set password"}
+                </Button>
+              </div>
+            </form>
+          </section>
+        )}
       </div>
     </div>
   );

@@ -41,8 +41,19 @@ function publicUser(user: {
   id: number;
   email: string;
   displayName: string | null;
-}): { id: number; email: string; displayName: string | null } {
-  return { id: user.id, email: user.email, displayName: user.displayName };
+  passwordHash: string | null;
+}): {
+  id: number;
+  email: string;
+  displayName: string | null;
+  hasPassword: boolean;
+} {
+  return {
+    id: user.id,
+    email: user.email,
+    displayName: user.displayName,
+    hasPassword: user.passwordHash !== null,
+  };
 }
 
 function getGoogleRedirectUri(req: Request): string {
@@ -232,6 +243,7 @@ router.patch(
           id: usersTable.id,
           email: usersTable.email,
           displayName: usersTable.displayName,
+          passwordHash: usersTable.passwordHash,
         });
       const row = updated[0];
       if (!row) {
@@ -303,6 +315,56 @@ router.post(
         res
           .status(400)
           .json({ error: "New password must be different from the current one." });
+        return;
+      }
+
+      const passwordHash = await bcrypt.hash(newPassword, 12);
+      await db
+        .update(usersTable)
+        .set({ passwordHash })
+        .where(eq(usersTable.id, userId));
+      res.status(204).end();
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+router.post(
+  "/auth/set-password",
+  loginRateLimit,
+  requireSession,
+  async (req, res, next): Promise<void> => {
+    try {
+      const userId = req.user!.id;
+      const newPassword = req.body?.newPassword;
+
+      if (
+        typeof newPassword !== "string" ||
+        newPassword.length < MIN_PASSWORD_LEN ||
+        newPassword.length > MAX_PASSWORD_LEN
+      ) {
+        res.status(400).json({
+          error: `Password must be between ${MIN_PASSWORD_LEN} and ${MAX_PASSWORD_LEN} characters.`,
+        });
+        return;
+      }
+
+      const rows = await db
+        .select()
+        .from(usersTable)
+        .where(eq(usersTable.id, userId))
+        .limit(1);
+      const user = rows[0];
+      if (!user) {
+        res.status(401).json({ error: "Unauthorized: please log in" });
+        return;
+      }
+      if (user.passwordHash) {
+        res.status(409).json({
+          error:
+            "A password is already set on this account. Use change password instead.",
+        });
         return;
       }
 

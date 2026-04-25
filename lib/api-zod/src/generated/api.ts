@@ -17,6 +17,7 @@ export const GetAuthStatusResponse = zod.object({
       id: zod.number(),
       email: zod.string(),
       displayName: zod.string().nullish(),
+      hasPassword: zod.boolean(),
     })
     .nullish(),
 });
@@ -40,6 +41,7 @@ export const LoginResponse = zod.object({
       id: zod.number(),
       email: zod.string(),
       displayName: zod.string().nullish(),
+      hasPassword: zod.boolean(),
     })
     .nullish(),
 });
@@ -70,6 +72,7 @@ export const LogoutResponse = zod.object({
       id: zod.number(),
       email: zod.string(),
       displayName: zod.string().nullish(),
+      hasPassword: zod.boolean(),
     })
     .nullish(),
 });
@@ -87,6 +90,7 @@ export const UpdateProfileResponse = zod.object({
   id: zod.number(),
   email: zod.string(),
   displayName: zod.string().nullish(),
+  hasPassword: zod.boolean(),
 });
 
 /**
@@ -103,6 +107,19 @@ export const ChangePasswordBody = zod.object({
     .string()
     .min(changePasswordBodyNewPasswordMin)
     .max(changePasswordBodyNewPasswordMax),
+});
+
+/**
+ * @summary Set a password on an account that has none (e.g. Google sign-up)
+ */
+export const setPasswordBodyNewPasswordMin = 8;
+export const setPasswordBodyNewPasswordMax = 200;
+
+export const SetPasswordBody = zod.object({
+  newPassword: zod
+    .string()
+    .min(setPasswordBodyNewPasswordMin)
+    .max(setPasswordBodyNewPasswordMax),
 });
 
 /**

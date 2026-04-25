@@ -26,6 +26,7 @@ export * from "./preference";
 export * from "./preferenceInput";
 export * from "./replyInput";
 export * from "./sendChatMessage200";
+export * from "./setPasswordInput";
 export * from "./signupInput";
 export * from "./stockAnalysis";
 export * from "./stockHistory";

@@ -13,6 +13,7 @@ export interface AuthUser {
   id: number;
   email: string;
   displayName?: string | null;
+  hasPassword: boolean;
 }
 
 export interface AuthStatus {
@@ -47,6 +48,14 @@ export interface UpdateProfileInput {
 export interface ChangePasswordInput {
   /** @maxLength 200 */
   currentPassword: string;
+  /**
+   * @minLength 8
+   * @maxLength 200
+   */
+  newPassword: string;
+}
+
+export interface SetPasswordInput {
   /**
    * @minLength 8
    * @maxLength 200

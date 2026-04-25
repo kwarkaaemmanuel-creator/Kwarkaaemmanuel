@@ -5,6 +5,7 @@ declare global {
         id: number;
         email: string;
         displayName: string | null;
+        passwordHash: string | null;
       };
     }
   }
