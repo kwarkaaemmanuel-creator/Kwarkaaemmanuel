@@ -642,6 +642,87 @@ export const useSetPassword = <
 };
 
 /**
+ * @summary Disconnect Google sign-in from the current account
+ */
+export const getDisconnectGoogleUrl = () => {
+  return `/api/auth/google`;
+};
+
+export const disconnectGoogle = async (
+  options?: RequestInit,
+): Promise<AuthUser> => {
+  return customFetch<AuthUser>(getDisconnectGoogleUrl(), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDisconnectGoogleMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof disconnectGoogle>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof disconnectGoogle>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = ["disconnectGoogle"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof disconnectGoogle>>,
+    void
+  > = () => {
+    return disconnectGoogle(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DisconnectGoogleMutationResult = NonNullable<
+  Awaited<ReturnType<typeof disconnectGoogle>>
+>;
+
+export type DisconnectGoogleMutationError = ErrorType<void>;
+
+/**
+ * @summary Disconnect Google sign-in from the current account
+ */
+export const useDisconnectGoogle = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof disconnectGoogle>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof disconnectGoogle>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getDisconnectGoogleMutationOptions(options));
+};
+
+/**
  * @summary Health check
  */
 export const getHealthCheckUrl = () => {

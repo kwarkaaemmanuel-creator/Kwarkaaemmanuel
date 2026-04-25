@@ -150,6 +150,22 @@ paths:
         "409":
           description: A password is already set on this account
 
+  /auth/google:
+    delete:
+      operationId: disconnectGoogle
+      tags: [auth]
+      summary: Disconnect Google sign-in from the current account
+      responses:
+        "200":
+          description: Google disconnected
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AuthUser" }
+        "400":
+          description: Cannot disconnect — account has no password set
+        "401":
+          description: Unauthorized
+
   /healthz:
     get:
       operationId: healthCheck
@@ -594,6 +610,7 @@ components:
         email: { type: string }
         displayName: { type: string, nullable: true }
         hasPassword: { type: boolean }
+        googleEmail: { type: string, nullable: true }
 
     AuthStatus:
       type: object

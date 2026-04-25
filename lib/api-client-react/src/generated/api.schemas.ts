@@ -14,6 +14,7 @@ export interface AuthUser {
   email: string;
   displayName?: string | null;
   hasPassword: boolean;
+  googleEmail?: string | null;
 }
 
 export interface AuthStatus {

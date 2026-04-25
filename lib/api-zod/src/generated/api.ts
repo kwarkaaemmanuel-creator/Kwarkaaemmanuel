@@ -18,6 +18,7 @@ export const GetAuthStatusResponse = zod.object({
       email: zod.string(),
       displayName: zod.string().nullish(),
       hasPassword: zod.boolean(),
+      googleEmail: zod.string().nullish(),
     })
     .nullish(),
 });
@@ -42,6 +43,7 @@ export const LoginResponse = zod.object({
       email: zod.string(),
       displayName: zod.string().nullish(),
       hasPassword: zod.boolean(),
+      googleEmail: zod.string().nullish(),
     })
     .nullish(),
 });
@@ -73,6 +75,7 @@ export const LogoutResponse = zod.object({
       email: zod.string(),
       displayName: zod.string().nullish(),
       hasPassword: zod.boolean(),
+      googleEmail: zod.string().nullish(),
     })
     .nullish(),
 });
@@ -91,6 +94,7 @@ export const UpdateProfileResponse = zod.object({
   email: zod.string(),
   displayName: zod.string().nullish(),
   hasPassword: zod.boolean(),
+  googleEmail: zod.string().nullish(),
 });
 
 /**
@@ -120,6 +124,17 @@ export const SetPasswordBody = zod.object({
     .string()
     .min(setPasswordBodyNewPasswordMin)
     .max(setPasswordBodyNewPasswordMax),
+});
+
+/**
+ * @summary Disconnect Google sign-in from the current account
+ */
+export const DisconnectGoogleResponse = zod.object({
+  id: zod.number(),
+  email: zod.string(),
+  displayName: zod.string().nullish(),
+  hasPassword: zod.boolean(),
+  googleEmail: zod.string().nullish(),
 });
 
 /**

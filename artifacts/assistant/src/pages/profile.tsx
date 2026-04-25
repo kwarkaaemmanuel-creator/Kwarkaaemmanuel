@@ -3,6 +3,7 @@ import {
   useUpdateProfile,
   useChangePassword,
   useSetPassword,
+  useDisconnectGoogle,
 } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -91,6 +92,37 @@ export default function ProfilePage() {
       },
     },
   });
+
+  const [googleError, setGoogleError] = useState<string | null>(null);
+  const disconnectGoogle = useDisconnectGoogle({
+    mutation: {
+      onSuccess: (updated) => {
+        setGoogleError(null);
+        setUser(updated);
+        toast({ title: "Google disconnected" });
+      },
+      onError: (err) => {
+        setGoogleError(
+          extractError(err) ?? "Could not disconnect Google.",
+        );
+      },
+    },
+  });
+
+  function handleConnectGoogle() {
+    window.location.assign("/api/auth/google/start");
+  }
+
+  function handleDisconnectGoogle() {
+    setGoogleError(null);
+    if (!hasPassword) {
+      setGoogleError(
+        "Set a password first so you don't lock yourself out.",
+      );
+      return;
+    }
+    disconnectGoogle.mutate();
+  }
 
   const trimmedName = displayName.trim();
   const currentName = user.displayName?.trim() ?? "";
@@ -217,6 +249,100 @@ export default function ProfilePage() {
               </Button>
             </div>
           </form>
+        </section>
+
+        <section
+          className="bg-card border border-border rounded-lg p-6"
+          data-testid="signin-methods-section"
+        >
+          <h2 className="font-serif text-xl mb-1">Sign-in methods</h2>
+          <p className="text-sm text-muted-foreground mb-4">
+            Manage how you sign in to Mashwave Ai.
+          </p>
+
+          <div className="space-y-4">
+            <div
+              className="flex items-center justify-between gap-4 border border-border rounded-md p-4"
+              data-testid="signin-method-password"
+            >
+              <div>
+                <p className="font-medium">Email + password</p>
+                <p
+                  className="text-sm text-muted-foreground mt-1"
+                  data-testid="signin-method-password-status"
+                >
+                  {hasPassword
+                    ? `Signed in with ${user.email}.`
+                    : "No password set yet."}
+                </p>
+              </div>
+              <span
+                className={
+                  hasPassword
+                    ? "text-xs uppercase tracking-wide text-emerald-600 dark:text-emerald-400"
+                    : "text-xs uppercase tracking-wide text-muted-foreground"
+                }
+              >
+                {hasPassword ? "Connected" : "Not set"}
+              </span>
+            </div>
+
+            <div
+              className="flex items-center justify-between gap-4 border border-border rounded-md p-4"
+              data-testid="signin-method-google"
+            >
+              <div className="min-w-0">
+                <p className="font-medium">Google</p>
+                <p
+                  className="text-sm text-muted-foreground mt-1 truncate"
+                  data-testid="signin-method-google-status"
+                >
+                  {user.googleEmail
+                    ? `Connected as ${user.googleEmail}.`
+                    : "Not connected."}
+                </p>
+                {user.googleEmail && !hasPassword ? (
+                  <p
+                    className="text-xs text-muted-foreground mt-2"
+                    data-testid="signin-method-google-hint"
+                  >
+                    Set a password below before disconnecting Google so you
+                    don't lock yourself out.
+                  </p>
+                ) : null}
+                {googleError ? (
+                  <p
+                    className="text-sm text-destructive mt-2"
+                    data-testid="signin-method-google-error"
+                  >
+                    {googleError}
+                  </p>
+                ) : null}
+              </div>
+              {user.googleEmail ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleDisconnectGoogle}
+                  disabled={!hasPassword || disconnectGoogle.isPending}
+                  data-testid="signin-method-google-disconnect"
+                >
+                  {disconnectGoogle.isPending ? "Disconnecting…" : "Disconnect"}
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleConnectGoogle}
+                  data-testid="signin-method-google-connect"
+                >
+                  Connect Google
+                </Button>
+              )}
+            </div>
+          </div>
         </section>
 
         {hasPassword ? (

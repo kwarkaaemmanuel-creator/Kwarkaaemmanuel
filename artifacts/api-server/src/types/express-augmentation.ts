@@ -6,6 +6,7 @@ declare global {
         email: string;
         displayName: string | null;
         passwordHash: string | null;
+        googleSub: string | null;
       };
     }
   }

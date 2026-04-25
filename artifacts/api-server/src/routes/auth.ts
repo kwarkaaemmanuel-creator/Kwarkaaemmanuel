@@ -42,17 +42,20 @@ function publicUser(user: {
   email: string;
   displayName: string | null;
   passwordHash: string | null;
+  googleSub: string | null;
 }): {
   id: number;
   email: string;
   displayName: string | null;
   hasPassword: boolean;
+  googleEmail: string | null;
 } {
   return {
     id: user.id,
     email: user.email,
     displayName: user.displayName,
     hasPassword: user.passwordHash !== null,
+    googleEmail: user.googleSub !== null ? user.email : null,
   };
 }
 
@@ -244,6 +247,7 @@ router.patch(
           email: usersTable.email,
           displayName: usersTable.displayName,
           passwordHash: usersTable.passwordHash,
+          googleSub: usersTable.googleSub,
         });
       const row = updated[0];
       if (!row) {
@@ -374,6 +378,50 @@ router.post(
         .set({ passwordHash })
         .where(eq(usersTable.id, userId));
       res.status(204).end();
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+router.delete(
+  "/auth/google",
+  requireSession,
+  async (req, res, next): Promise<void> => {
+    try {
+      const userId = req.user!.id;
+      const rows = await db
+        .select()
+        .from(usersTable)
+        .where(eq(usersTable.id, userId))
+        .limit(1);
+      const user = rows[0];
+      if (!user) {
+        res.status(401).json({ error: "Unauthorized: please log in" });
+        return;
+      }
+      if (!user.googleSub) {
+        res.json(publicUser(user));
+        return;
+      }
+      if (!user.passwordHash) {
+        res.status(400).json({
+          error:
+            "Set a password before disconnecting Google so you don't lock yourself out.",
+        });
+        return;
+      }
+      const updated = await db
+        .update(usersTable)
+        .set({ googleSub: null })
+        .where(eq(usersTable.id, userId))
+        .returning();
+      const row = updated[0];
+      if (!row) {
+        res.status(401).json({ error: "Unauthorized: please log in" });
+        return;
+      }
+      res.json(publicUser(row));
     } catch (err) {
       next(err);
     }
