@@ -1095,7 +1095,9 @@ function TickerView({
   );
 }
 
-function HeaderBadges({
+// Exported so stocks.test.tsx can verify the badges hide gracefully when no
+// earnings / market data is available for a ticker.
+export function HeaderBadges({
   marketState,
   nextEarningsDate,
   isEarningsDateEstimate,
@@ -1139,7 +1141,9 @@ function HeaderBadges({
   );
 }
 
-function SectorComparison({
+// Exported so stocks.test.tsx can verify the panel hides gracefully when no
+// sector medians are available (unknown sector, missing summaryProfile, etc).
+export function SectorComparison({
   sector,
   trailingPE,
   revenueGrowth,
@@ -1338,7 +1342,9 @@ type RecommendationTrendInput = {
   strongSell: number | null;
 };
 
-function AnalystView({
+// Exported so the missing-Yahoo-data render test in stocks.test.tsx can verify
+// the analyst card hides gracefully when no analyst data is supplied.
+export function AnalystView({
   currentPrice,
   currency,
   targetMeanPrice,
