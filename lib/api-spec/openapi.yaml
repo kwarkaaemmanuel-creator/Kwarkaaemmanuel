@@ -716,6 +716,15 @@ components:
           properties:
             id: { type: integer }
             addedAt: { type: string, format: date-time }
+            nextEarningsDate:
+              type: string
+              format: date-time
+              nullable: true
+              description: Next scheduled earnings announcement for this ticker, if known
+            isEarningsDateEstimate:
+              type: boolean
+              nullable: true
+              description: True when the next earnings date is an analyst estimate rather than confirmed
 
     StockQuote:
       type: object
@@ -896,6 +905,7 @@ components:
         - topCategories
         - recentTransactions
         - nextEvent
+        - earningsThisWeek
       properties:
         upcomingEvents: { type: integer }
         tasksDueToday: { type: integer }
@@ -905,6 +915,9 @@ components:
         monthIncome: { type: number }
         monthExpenses: { type: number }
         monthNet: { type: number }
+        earningsThisWeek:
+          type: integer
+          description: Count of watchlist tickers with scheduled earnings in the next 7 days
         topCategories:
           type: array
           items:

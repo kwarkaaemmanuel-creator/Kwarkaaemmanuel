@@ -38,6 +38,8 @@ class LRUCache<T> {
 
 const quoteCache = new LRUCache<StockQuoteData>(MAX_CACHE_ENTRIES);
 const historyCache = new LRUCache<StockHistoryData>(MAX_CACHE_ENTRIES);
+const EARNINGS_TTL_MS = 60 * 60 * 1000;
+const earningsCache = new LRUCache<EarningsInfo>(MAX_CACHE_ENTRIES);
 
 const TICKER_RE = /^[A-Z][A-Z0-9.\-]{0,11}$/;
 export function validateTicker(raw: string): string | null {
@@ -413,3 +415,80 @@ export async function fetchHistory(rawTicker: string): Promise<StockHistoryData>
 
 export const STOCK_DISCLAIMER =
   "This is informational only and not investment advice, a recommendation, or a solicitation to buy, sell, or hold any security. Consult a licensed financial advisor before making investment decisions.";
+
+export type EarningsInfo = {
+  ticker: string;
+  nextEarningsDate: Date | null;
+  isEarningsDateEstimate: boolean | null;
+};
+
+export async function fetchEarningsInfo(
+  rawTicker: string,
+): Promise<EarningsInfo> {
+  const ticker = normalizeTicker(rawTicker);
+  if (!ticker) {
+    return { ticker: rawTicker, nextEarningsDate: null, isEarningsDateEstimate: null };
+  }
+
+  const cached = earningsCache.get(ticker);
+  if (cached) return cached;
+
+  // If a fresh full quote is already cached, reuse the values without an extra API call.
+  const cachedQuote = quoteCache.get(ticker);
+  if (cachedQuote) {
+    const info: EarningsInfo = {
+      ticker,
+      nextEarningsDate: cachedQuote.nextEarningsDate,
+      isEarningsDateEstimate: cachedQuote.isEarningsDateEstimate,
+    };
+    earningsCache.set(ticker, info, EARNINGS_TTL_MS);
+    return info;
+  }
+
+  type CalendarSummary = {
+    calendarEvents?: {
+      earnings?: {
+        earningsDate?: (Date | string)[];
+        isEarningsDateEstimate?: boolean;
+      };
+    };
+  };
+
+  let summary: CalendarSummary;
+  try {
+    summary = (await yahooFinance.quoteSummary(ticker, {
+      modules: ["calendarEvents"],
+    })) as CalendarSummary;
+  } catch {
+    const info: EarningsInfo = {
+      ticker,
+      nextEarningsDate: null,
+      isEarningsDateEstimate: null,
+    };
+    earningsCache.set(ticker, info, EARNINGS_TTL_MS);
+    return info;
+  }
+
+  const earningsDates = summary.calendarEvents?.earnings?.earningsDate ?? [];
+  const startOfToday = new Date();
+  startOfToday.setHours(0, 0, 0, 0);
+  const cutoff = startOfToday.getTime();
+  const upcoming = earningsDates
+    .map((d) => (d instanceof Date ? d : new Date(d as unknown as string)))
+    .filter((d) => !Number.isNaN(d.getTime()) && d.getTime() >= cutoff)
+    .sort((a, b) => a.getTime() - b.getTime());
+
+  const nextEarningsDate = upcoming[0] ?? null;
+  const isEarningsDateEstimate =
+    nextEarningsDate !== null
+      ? (summary.calendarEvents?.earnings?.isEarningsDateEstimate ?? null)
+      : null;
+
+  const info: EarningsInfo = {
+    ticker,
+    nextEarningsDate,
+    isEarningsDateEstimate,
+  };
+  earningsCache.set(ticker, info, EARNINGS_TTL_MS);
+  return info;
+}

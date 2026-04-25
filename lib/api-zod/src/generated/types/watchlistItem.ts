@@ -10,4 +10,8 @@ import type { WatchlistInput } from "./watchlistInput";
 export type WatchlistItem = WatchlistInput & {
   id: number;
   addedAt: Date;
+  /** Next scheduled earnings announcement for this ticker, if known */
+  nextEarningsDate?: Date | null;
+  /** True when the next earnings date is an analyst estimate rather than confirmed */
+  isEarningsDateEstimate?: boolean | null;
 };

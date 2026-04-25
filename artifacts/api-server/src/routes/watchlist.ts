@@ -10,6 +10,7 @@ import {
   UpdateWatchlistItemParams,
   UpdateWatchlistItemResponse,
 } from "@workspace/api-zod";
+import { fetchEarningsInfo } from "../lib/stocks";
 
 const router: IRouter = Router();
 
@@ -23,7 +24,23 @@ router.get("/watchlist", async (req, res): Promise<void> => {
     .from(watchlistTable)
     .where(eq(watchlistTable.userId, userId))
     .orderBy(desc(watchlistTable.addedAt));
-  res.json(ListWatchlistResponse.parse(rows));
+
+  const earningsResults = await Promise.allSettled(
+    rows.map((r) => fetchEarningsInfo(r.ticker)),
+  );
+  const enriched = rows.map((row, i) => {
+    const result = earningsResults[i];
+    if (result.status === "fulfilled") {
+      return {
+        ...row,
+        nextEarningsDate: result.value.nextEarningsDate,
+        isEarningsDateEstimate: result.value.isEarningsDateEstimate,
+      };
+    }
+    return { ...row, nextEarningsDate: null, isEarningsDateEstimate: null };
+  });
+
+  res.json(ListWatchlistResponse.parse(enriched));
 });
 
 router.post("/watchlist", async (req, res): Promise<void> => {

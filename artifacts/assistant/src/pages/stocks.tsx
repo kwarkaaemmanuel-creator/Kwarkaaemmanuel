@@ -90,11 +90,34 @@ function formatMarketState(state: string | null | undefined): {
   );
 }
 
-function formatEarningsDate(iso: string | null | undefined): string | null {
-  if (!iso) return null;
-  const d = new Date(iso);
+function formatEarningsDate(
+  raw: string | Date | null | undefined,
+): string | null {
+  if (!raw) return null;
+  const d = raw instanceof Date ? raw : new Date(raw);
   if (Number.isNaN(d.getTime())) return null;
   return format(d, "MMM d, yyyy");
+}
+
+function daysUntilEarnings(
+  raw: string | Date | null | undefined,
+): number | null {
+  if (!raw) return null;
+  const d = raw instanceof Date ? raw : new Date(raw);
+  if (Number.isNaN(d.getTime())) return null;
+  const startOfToday = new Date();
+  startOfToday.setHours(0, 0, 0, 0);
+  const startOfTarget = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const diffMs = startOfTarget.getTime() - startOfToday.getTime();
+  const diffDays = Math.round(diffMs / (1000 * 60 * 60 * 24));
+  if (diffDays < 0 || diffDays > 7) return null;
+  return diffDays;
+}
+
+function earningsBadgeLabel(days: number): string {
+  if (days === 0) return "Earnings today";
+  if (days === 1) return "Earnings tomorrow";
+  return `Earnings in ${days}d`;
 }
 
 const SUGGESTIONS = ["AAPL", "MSFT", "NVDA", "GOOGL", "TSLA", "AMZN"];
@@ -1292,6 +1315,29 @@ function WatchlistEntry({
             <span className="truncate">{item.tag}</span>
           </span>
         )}
+        {(() => {
+          const days = daysUntilEarnings(item.nextEarningsDate);
+          if (days === null) return null;
+          const fullDate = formatEarningsDate(item.nextEarningsDate);
+          return (
+            <span
+              className={`ml-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-medium leading-none ${
+                active
+                  ? "bg-primary-foreground/20 text-primary-foreground"
+                  : "bg-amber-50 text-amber-800 border border-amber-200"
+              }`}
+              title={
+                fullDate
+                  ? `Next earnings: ${fullDate}${item.isEarningsDateEstimate ? " (estimated)" : ""}`
+                  : earningsBadgeLabel(days)
+              }
+              data-testid={`watchlist-earnings-${item.ticker}`}
+            >
+              <CalendarClock className="h-2.5 w-2.5 shrink-0" />
+              <span>{earningsBadgeLabel(days)}</span>
+            </span>
+          );
+        })()}
         <span className="flex-1" />
         <button
           type="button"

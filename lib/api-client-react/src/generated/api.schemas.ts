@@ -160,6 +160,10 @@ export interface WatchlistPatchInput {
 export type WatchlistItem = WatchlistInput & {
   id: number;
   addedAt: string;
+  /** Next scheduled earnings announcement for this ticker, if known */
+  nextEarningsDate?: string | null;
+  /** True when the next earnings date is an analyst estimate rather than confirmed */
+  isEarningsDateEstimate?: boolean | null;
 };
 
 export interface StockQuote {
@@ -310,6 +314,8 @@ export interface DashboardSummary {
   monthIncome: number;
   monthExpenses: number;
   monthNet: number;
+  /** Count of watchlist tickers with scheduled earnings in the next 7 days */
+  earningsThisWeek: number;
   topCategories: DashboardSummaryTopCategoriesItem[];
   recentTransactions: Transaction[];
   nextEvent: Event | null;

@@ -5,12 +5,14 @@ import {
   tasksTable,
   transactionsTable,
   inboxMessagesTable,
+  watchlistTable,
 } from "@workspace/db";
 import { and, asc, desc, eq, gte, ne } from "drizzle-orm";
 import { GetDashboardSummaryResponse } from "@workspace/api-zod";
 import { aiRateLimit } from "../middlewares/rate-limit";
 import { generateText } from "../lib/anthropic";
 import { ASSISTANT_SYSTEM, buildAssistantContext } from "../lib/context";
+import { fetchEarningsInfo } from "../lib/stocks";
 
 const router: IRouter = Router();
 
@@ -29,51 +31,83 @@ router.get("/dashboard/summary", async (req, res): Promise<void> => {
   );
   const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
 
-  const [allEvents, allTasks, monthTxns, allRecentTxns, unreadMsgs, nextEvents] =
-    await Promise.all([
-      db
-        .select()
-        .from(eventsTable)
-        .where(
-          and(eq(eventsTable.userId, userId), gte(eventsTable.startsAt, now)),
+  const [
+    allEvents,
+    allTasks,
+    monthTxns,
+    allRecentTxns,
+    unreadMsgs,
+    nextEvents,
+    watchlistRows,
+  ] = await Promise.all([
+    db
+      .select()
+      .from(eventsTable)
+      .where(
+        and(eq(eventsTable.userId, userId), gte(eventsTable.startsAt, now)),
+      ),
+    db
+      .select()
+      .from(tasksTable)
+      .where(eq(tasksTable.userId, userId)),
+    db
+      .select()
+      .from(transactionsTable)
+      .where(
+        and(
+          eq(transactionsTable.userId, userId),
+          gte(transactionsTable.occurredAt, startOfMonth),
         ),
-      db
-        .select()
-        .from(tasksTable)
-        .where(eq(tasksTable.userId, userId)),
-      db
-        .select()
-        .from(transactionsTable)
-        .where(
-          and(
-            eq(transactionsTable.userId, userId),
-            gte(transactionsTable.occurredAt, startOfMonth),
-          ),
+      ),
+    db
+      .select()
+      .from(transactionsTable)
+      .where(eq(transactionsTable.userId, userId))
+      .orderBy(desc(transactionsTable.occurredAt))
+      .limit(5),
+    db
+      .select()
+      .from(inboxMessagesTable)
+      .where(
+        and(
+          eq(inboxMessagesTable.userId, userId),
+          ne(inboxMessagesTable.status, "replied"),
         ),
-      db
-        .select()
-        .from(transactionsTable)
-        .where(eq(transactionsTable.userId, userId))
-        .orderBy(desc(transactionsTable.occurredAt))
-        .limit(5),
-      db
-        .select()
-        .from(inboxMessagesTable)
-        .where(
-          and(
-            eq(inboxMessagesTable.userId, userId),
-            ne(inboxMessagesTable.status, "replied"),
-          ),
-        ),
-      db
-        .select()
-        .from(eventsTable)
-        .where(
-          and(eq(eventsTable.userId, userId), gte(eventsTable.startsAt, now)),
-        )
-        .orderBy(asc(eventsTable.startsAt))
-        .limit(1),
-    ]);
+      ),
+    db
+      .select()
+      .from(eventsTable)
+      .where(
+        and(eq(eventsTable.userId, userId), gte(eventsTable.startsAt, now)),
+      )
+      .orderBy(asc(eventsTable.startsAt))
+      .limit(1),
+    db
+      .select({ ticker: watchlistTable.ticker })
+      .from(watchlistTable)
+      .where(eq(watchlistTable.userId, userId)),
+  ]);
+
+  // End of the 7th day after today (exclusive cutoff at midnight of day 8).
+  // Compared on a calendar-day basis so an earnings release at any time
+  // during the 7th day still counts, mirroring the watchlist badge logic.
+  const cutoffExclusive = new Date(startOfDay);
+  cutoffExclusive.setDate(cutoffExclusive.getDate() + 8);
+  const earningsResults = await Promise.allSettled(
+    watchlistRows.map((w) => fetchEarningsInfo(w.ticker)),
+  );
+  let earningsThisWeek = 0;
+  for (const r of earningsResults) {
+    if (r.status !== "fulfilled") continue;
+    const d = r.value.nextEarningsDate;
+    if (
+      d &&
+      d.getTime() >= startOfDay.getTime() &&
+      d.getTime() < cutoffExclusive.getTime()
+    ) {
+      earningsThisWeek += 1;
+    }
+  }
 
   const tasksDueToday = allTasks.filter(
     (t) =>
@@ -112,6 +146,7 @@ router.get("/dashboard/summary", async (req, res): Promise<void> => {
     monthIncome,
     monthExpenses,
     monthNet: monthIncome - monthExpenses,
+    earningsThisWeek,
     topCategories,
     recentTransactions: allRecentTxns,
     nextEvent: nextEvents[0] ?? null,

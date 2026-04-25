@@ -9,7 +9,8 @@ import { FullPageLoader, ErrorState } from "@/components/states";
 import { formatCurrency, formatRelativeDate } from "@/lib/format";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Calendar, CheckSquare, MessageSquare, Wallet, Sun, Moon, Sunset } from "lucide-react";
+import { Calendar, CalendarClock, CheckSquare, MessageSquare, Wallet, Sun, Moon, Sunset } from "lucide-react";
+import { Link } from "wouter";
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from "recharts";
 import { format, isToday } from "date-fns";
 
@@ -109,6 +110,32 @@ export default function Dashboard() {
             </CardContent>
           </Card>
         </section>
+
+        {summary.earningsThisWeek > 0 && (
+          <Link
+            href="/stocks"
+            className="block"
+            data-testid="dashboard-earnings-callout"
+          >
+            <Card className="bg-amber-50 border-amber-200 hover:bg-amber-100/70 transition-colors cursor-pointer">
+              <CardContent className="p-5 flex items-center gap-4">
+                <div className="shrink-0 h-10 w-10 rounded-full bg-amber-100 border border-amber-200 flex items-center justify-center text-amber-800">
+                  <CalendarClock className="h-5 w-5" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="font-medium text-amber-900">
+                    {summary.earningsThisWeek === 1
+                      ? "1 watchlist company reports earnings this week"
+                      : `${summary.earningsThisWeek} watchlist companies report earnings this week`}
+                  </div>
+                  <div className="text-sm text-amber-800/80 mt-0.5">
+                    Open Stocks to see who's reporting and when.
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </Link>
+        )}
 
         <div className="grid md:grid-cols-3 gap-6">
           {/* Main Column */}

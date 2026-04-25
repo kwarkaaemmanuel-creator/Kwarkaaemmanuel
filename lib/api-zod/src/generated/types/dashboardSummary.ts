@@ -18,6 +18,8 @@ export interface DashboardSummary {
   monthIncome: number;
   monthExpenses: number;
   monthNet: number;
+  /** Count of watchlist tickers with scheduled earnings in the next 7 days */
+  earningsThisWeek: number;
   topCategories: DashboardSummaryTopCategoriesItem[];
   recentTransactions: Transaction[];
   nextEvent: Event | null;

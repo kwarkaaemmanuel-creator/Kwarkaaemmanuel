@@ -550,6 +550,18 @@ export const ListWatchlistResponseItem = zod
     zod.object({
       id: zod.number(),
       addedAt: zod.coerce.date(),
+      nextEarningsDate: zod.coerce
+        .date()
+        .nullish()
+        .describe(
+          "Next scheduled earnings announcement for this ticker, if known",
+        ),
+      isEarningsDateEstimate: zod
+        .boolean()
+        .nullish()
+        .describe(
+          "True when the next earnings date is an analyst estimate rather than confirmed",
+        ),
     }),
   );
 export const ListWatchlistResponse = zod.array(ListWatchlistResponseItem);
@@ -598,6 +610,18 @@ export const UpdateWatchlistItemResponse = zod
     zod.object({
       id: zod.number(),
       addedAt: zod.coerce.date(),
+      nextEarningsDate: zod.coerce
+        .date()
+        .nullish()
+        .describe(
+          "Next scheduled earnings announcement for this ticker, if known",
+        ),
+      isEarningsDateEstimate: zod
+        .boolean()
+        .nullish()
+        .describe(
+          "True when the next earnings date is an analyst estimate rather than confirmed",
+        ),
     }),
   );
 
@@ -617,6 +641,11 @@ export const GetDashboardSummaryResponse = zod.object({
   monthIncome: zod.number(),
   monthExpenses: zod.number(),
   monthNet: zod.number(),
+  earningsThisWeek: zod
+    .number()
+    .describe(
+      "Count of watchlist tickers with scheduled earnings in the next 7 days",
+    ),
   topCategories: zod.array(
     zod.object({
       category: zod.string(),
