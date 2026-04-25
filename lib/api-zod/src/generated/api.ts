@@ -29,7 +29,7 @@ export const ListChatMessagesResponse = zod.array(ListChatMessagesResponseItem);
  * @summary Send a message to the AI assistant
  */
 export const SendChatMessageBody = zod.object({
-  content: zod.string(),
+  content: zod.string().max(4000),
 });
 
 export const SendChatMessageResponse = zod.object({
@@ -228,7 +228,7 @@ export const SendReplyParams = zod.object({
 });
 
 export const SendReplyBody = zod.object({
-  reply: zod.string(),
+  reply: zod.string().max(2000),
 });
 
 export const SendReplyResponse = zod.object({

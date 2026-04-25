@@ -10,7 +10,6 @@ import dashboardRouter from "./dashboard";
 
 const router: IRouter = Router();
 
-router.use(healthRouter);
 router.use(assistantRouter);
 router.use(eventsRouter);
 router.use(tasksRouter);
@@ -19,4 +18,5 @@ router.use(messagesRouter);
 router.use(preferencesRouter);
 router.use(dashboardRouter);
 
+export { healthRouter };
 export default router;

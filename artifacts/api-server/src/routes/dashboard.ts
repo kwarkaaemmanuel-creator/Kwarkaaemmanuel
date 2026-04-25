@@ -8,6 +8,7 @@ import {
 } from "@workspace/db";
 import { and, asc, desc, eq, gte, lt, ne } from "drizzle-orm";
 import { GetDashboardSummaryResponse } from "@workspace/api-zod";
+import { aiRateLimit } from "../middlewares/rate-limit";
 import { generateText } from "../lib/anthropic";
 import { ASSISTANT_SYSTEM, buildAssistantContext } from "../lib/context";
 
@@ -100,7 +101,7 @@ router.get("/dashboard/summary", async (_req, res): Promise<void> => {
   res.json(GetDashboardSummaryResponse.parse(summary));
 });
 
-router.get("/dashboard/briefing", async (req, res): Promise<void> => {
+router.get("/dashboard/briefing", aiRateLimit, async (req, res): Promise<void> => {
   const ctx = await buildAssistantContext();
   let briefing = "";
   try {

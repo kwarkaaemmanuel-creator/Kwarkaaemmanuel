@@ -9,6 +9,7 @@ import {
 } from "@workspace/api-zod";
 import { generateText } from "../lib/anthropic";
 import { ASSISTANT_SYSTEM, buildAssistantContext } from "../lib/context";
+import { aiRateLimit } from "../middlewares/rate-limit";
 
 const router: IRouter = Router();
 
@@ -20,7 +21,7 @@ router.get("/messages", async (_req, res): Promise<void> => {
   res.json(ListMessagesResponse.parse(rows));
 });
 
-router.post("/messages/:id/suggest-reply", async (req, res): Promise<void> => {
+router.post("/messages/:id/suggest-reply", aiRateLimit, async (req, res): Promise<void> => {
   const params = SuggestReplyParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });

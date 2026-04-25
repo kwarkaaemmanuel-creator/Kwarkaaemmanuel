@@ -6,8 +6,11 @@ info:
 servers:
   - url: /api
     description: Base API path
+security:
+  - CookieAuth: []
 tags:
   - name: health
+  - name: auth
   - name: assistant
   - name: events
   - name: tasks
@@ -16,11 +19,74 @@ tags:
   - name: preferences
   - name: dashboard
 paths:
+  /auth/status:
+    get:
+      operationId: getAuthStatus
+      tags: [auth]
+      summary: Check whether the current session is authenticated
+      security: []
+      responses:
+        "200":
+          description: Auth status
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [authenticated]
+                properties:
+                  authenticated: { type: boolean }
+
+  /auth/login:
+    post:
+      operationId: login
+      tags: [auth]
+      summary: Start a session by providing the app password
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password: { type: string }
+      responses:
+        "200":
+          description: Authenticated
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [authenticated]
+                properties:
+                  authenticated: { type: boolean }
+        "401":
+          description: Invalid password
+
+  /auth/logout:
+    post:
+      operationId: logout
+      tags: [auth]
+      summary: End the current session
+      security: []
+      responses:
+        "200":
+          description: Logged out
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [authenticated]
+                properties:
+                  authenticated: { type: boolean }
+
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
+      security: []
       responses:
         "200":
           description: Healthy
@@ -340,13 +406,13 @@ components:
       type: object
       required: [content]
       properties:
-        content: { type: string }
+        content: { type: string, maxLength: 4000 }
 
     ReplyInput:
       type: object
       required: [reply]
       properties:
-        reply: { type: string }
+        reply: { type: string, maxLength: 2000 }
 
     PreferenceInput:
       type: object
@@ -481,3 +547,10 @@ components:
           allOf:
             - $ref: "#/components/schemas/Event"
           nullable: true
+
+  securitySchemes:
+    CookieAuth:
+      type: apiKey
+      in: cookie
+      name: atlas_sess
+      description: Signed HTTP-only session cookie set by POST /api/auth/login
