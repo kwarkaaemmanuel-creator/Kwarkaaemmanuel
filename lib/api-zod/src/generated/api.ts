@@ -433,6 +433,62 @@ export const GetStockQuoteResponse = zod.object({
     .describe(
       "Approximate revenue growth median for the company's sector, in percent",
     ),
+  targetMeanPrice: zod
+    .number()
+    .nullish()
+    .describe("Consensus analyst mean price target"),
+  targetLowPrice: zod
+    .number()
+    .nullish()
+    .describe("Lowest analyst price target"),
+  targetHighPrice: zod
+    .number()
+    .nullish()
+    .describe("Highest analyst price target"),
+  targetMedianPrice: zod
+    .number()
+    .nullish()
+    .describe("Median analyst price target"),
+  recommendationKey: zod
+    .string()
+    .nullish()
+    .describe(
+      'Consensus recommendation key from Yahoo (e.g. \"buy\", \"hold\", \"underperform\")',
+    ),
+  recommendationMean: zod
+    .number()
+    .nullish()
+    .describe(
+      "Consensus recommendation mean on a 1-5 scale (1 = strong buy, 5 = strong sell)",
+    ),
+  numberOfAnalystOpinions: zod
+    .number()
+    .nullish()
+    .describe("Number of analyst opinions feeding the consensus targets"),
+  recommendationStrongBuy: zod
+    .number()
+    .nullish()
+    .describe(
+      "Number of analysts with a strong-buy rating in the most recent month",
+    ),
+  recommendationBuy: zod
+    .number()
+    .nullish()
+    .describe("Number of analysts with a buy rating in the most recent month"),
+  recommendationHold: zod
+    .number()
+    .nullish()
+    .describe("Number of analysts with a hold rating in the most recent month"),
+  recommendationSell: zod
+    .number()
+    .nullish()
+    .describe("Number of analysts with a sell rating in the most recent month"),
+  recommendationStrongSell: zod
+    .number()
+    .nullish()
+    .describe(
+      "Number of analysts with a strong-sell rating in the most recent month",
+    ),
   summary: zod.string().nullish(),
   website: zod.string().nullish(),
   asOf: zod.coerce.date(),

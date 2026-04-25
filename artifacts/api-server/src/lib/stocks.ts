@@ -92,6 +92,18 @@ export type StockQuoteData = {
   marketState: string | null;
   sectorMedianPE: number | null;
   sectorMedianRevenueGrowth: number | null;
+  targetMeanPrice: number | null;
+  targetLowPrice: number | null;
+  targetHighPrice: number | null;
+  targetMedianPrice: number | null;
+  recommendationKey: string | null;
+  recommendationMean: number | null;
+  numberOfAnalystOpinions: number | null;
+  recommendationStrongBuy: number | null;
+  recommendationBuy: number | null;
+  recommendationHold: number | null;
+  recommendationSell: number | null;
+  recommendationStrongSell: number | null;
   summary: string | null;
   website: string | null;
   asOf: Date;
@@ -177,6 +189,7 @@ export async function fetchQuote(rawTicker: string): Promise<StockQuoteData> {
     summaryProfile?: Record<string, unknown>;
     assetProfile?: Record<string, unknown>;
     calendarEvents?: Record<string, unknown>;
+    recommendationTrend?: Record<string, unknown>;
   };
   let summary: AnyObj;
   try {
@@ -190,6 +203,7 @@ export async function fetchQuote(rawTicker: string): Promise<StockQuoteData> {
           "summaryProfile",
           "assetProfile",
           "calendarEvents",
+          "recommendationTrend",
         ],
       }),
     )) as AnyObj;
@@ -231,6 +245,25 @@ export async function fetchQuote(rawTicker: string): Promise<StockQuoteData> {
 
   const sectorName = (profile as { sector?: string }).sector ?? null;
   const sectorMedians = lookupSectorMedians(sectorName);
+
+  type TrendRow = {
+    period?: string;
+    strongBuy?: number;
+    buy?: number;
+    hold?: number;
+    sell?: number;
+    strongSell?: number;
+  };
+  const recTrend = (summary.recommendationTrend ?? {}) as {
+    trend?: TrendRow[];
+  };
+  const trendRows = Array.isArray(recTrend.trend) ? recTrend.trend : [];
+  // Period "0m" is the most recent month; fall back to the first available row.
+  const currentTrend =
+    trendRows.find((t) => t.period === "0m") ?? trendRows[0] ?? null;
+  const recKey = (fin.recommendationKey as string | undefined) ?? null;
+  const normalizedRecKey =
+    recKey && recKey.toLowerCase() !== "none" ? recKey : null;
 
   const currentPrice =
     num(price.regularMarketPrice) ?? num(fin.currentPrice);
@@ -321,6 +354,20 @@ export async function fetchQuote(rawTicker: string): Promise<StockQuoteData> {
     marketState: (price.marketState as string | undefined) ?? null,
     sectorMedianPE: sectorMedians.pe,
     sectorMedianRevenueGrowth: sectorMedians.revenueGrowth,
+    targetMeanPrice: num(fin.targetMeanPrice),
+    targetLowPrice: num(fin.targetLowPrice),
+    targetHighPrice: num(fin.targetHighPrice),
+    targetMedianPrice: num(fin.targetMedianPrice),
+    recommendationKey: normalizedRecKey,
+    recommendationMean: num(fin.recommendationMean),
+    numberOfAnalystOpinions: num(fin.numberOfAnalystOpinions),
+    recommendationStrongBuy: currentTrend ? num(currentTrend.strongBuy) : null,
+    recommendationBuy: currentTrend ? num(currentTrend.buy) : null,
+    recommendationHold: currentTrend ? num(currentTrend.hold) : null,
+    recommendationSell: currentTrend ? num(currentTrend.sell) : null,
+    recommendationStrongSell: currentTrend
+      ? num(currentTrend.strongSell)
+      : null,
     summary: (profile as { longBusinessSummary?: string }).longBusinessSummary ?? null,
     website: (profile as { website?: string }).website ?? null,
     asOf: new Date(),

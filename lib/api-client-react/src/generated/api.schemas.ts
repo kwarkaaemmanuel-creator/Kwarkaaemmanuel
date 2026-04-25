@@ -207,6 +207,30 @@ export interface StockQuote {
   sectorMedianPE?: number | null;
   /** Approximate revenue growth median for the company's sector, in percent */
   sectorMedianRevenueGrowth?: number | null;
+  /** Consensus analyst mean price target */
+  targetMeanPrice?: number | null;
+  /** Lowest analyst price target */
+  targetLowPrice?: number | null;
+  /** Highest analyst price target */
+  targetHighPrice?: number | null;
+  /** Median analyst price target */
+  targetMedianPrice?: number | null;
+  /** Consensus recommendation key from Yahoo (e.g. "buy", "hold", "underperform") */
+  recommendationKey?: string | null;
+  /** Consensus recommendation mean on a 1-5 scale (1 = strong buy, 5 = strong sell) */
+  recommendationMean?: number | null;
+  /** Number of analyst opinions feeding the consensus targets */
+  numberOfAnalystOpinions?: number | null;
+  /** Number of analysts with a strong-buy rating in the most recent month */
+  recommendationStrongBuy?: number | null;
+  /** Number of analysts with a buy rating in the most recent month */
+  recommendationBuy?: number | null;
+  /** Number of analysts with a hold rating in the most recent month */
+  recommendationHold?: number | null;
+  /** Number of analysts with a sell rating in the most recent month */
+  recommendationSell?: number | null;
+  /** Number of analysts with a strong-sell rating in the most recent month */
+  recommendationStrongSell?: number | null;
   summary?: string | null;
   website?: string | null;
   asOf: string;

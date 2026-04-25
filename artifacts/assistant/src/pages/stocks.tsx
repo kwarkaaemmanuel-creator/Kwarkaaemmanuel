@@ -41,8 +41,10 @@ import {
   Search,
   Star,
   Tag as TagIcon,
+  Target,
   Trash2,
   TrendingUp,
+  Users,
 } from "lucide-react";
 import { format } from "date-fns";
 
@@ -536,6 +538,22 @@ function TickerView({
         sectorMedianRevenueGrowth={q.sectorMedianRevenueGrowth}
       />
 
+      <AnalystView
+        currentPrice={q.price}
+        currency={q.currency}
+        targetMeanPrice={q.targetMeanPrice}
+        targetLowPrice={q.targetLowPrice}
+        targetHighPrice={q.targetHighPrice}
+        targetMedianPrice={q.targetMedianPrice}
+        recommendationKey={q.recommendationKey}
+        numberOfAnalystOpinions={q.numberOfAnalystOpinions}
+        strongBuy={q.recommendationStrongBuy}
+        buy={q.recommendationBuy}
+        hold={q.recommendationHold}
+        sell={q.recommendationSell}
+        strongSell={q.recommendationStrongSell}
+      />
+
       <div className="bg-card border border-border rounded-lg p-5">
         <h2 className="font-serif text-lg mb-3">Key metrics</h2>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-4 gap-y-3">
@@ -801,6 +819,371 @@ function SectorRow({
       {comparison && (
         <div className={`text-xs mt-2 ${comparison.tone}`}>{comparison.text}</div>
       )}
+    </div>
+  );
+}
+
+const RECOMMENDATION_KEY_LABELS: Record<string, string> = {
+  strong_buy: "Strong buy",
+  buy: "Buy",
+  outperform: "Outperform",
+  hold: "Hold",
+  underperform: "Underperform",
+  sell: "Sell",
+  strong_sell: "Strong sell",
+};
+
+function formatRecommendationKey(key: string | null | undefined): string | null {
+  if (!key) return null;
+  const normalized = key.toLowerCase();
+  if (RECOMMENDATION_KEY_LABELS[normalized]) {
+    return RECOMMENDATION_KEY_LABELS[normalized];
+  }
+  return key
+    .replace(/_/g, " ")
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+const RECOMMENDATION_BUCKETS: {
+  key: "strongBuy" | "buy" | "hold" | "sell" | "strongSell";
+  label: string;
+  short: string;
+  color: string;
+  bg: string;
+}[] = [
+  {
+    key: "strongBuy",
+    label: "Strong buy",
+    short: "S. Buy",
+    color: "text-emerald-700",
+    bg: "bg-emerald-500",
+  },
+  {
+    key: "buy",
+    label: "Buy",
+    short: "Buy",
+    color: "text-emerald-600",
+    bg: "bg-emerald-400",
+  },
+  {
+    key: "hold",
+    label: "Hold",
+    short: "Hold",
+    color: "text-muted-foreground",
+    bg: "bg-amber-400",
+  },
+  {
+    key: "sell",
+    label: "Sell",
+    short: "Sell",
+    color: "text-rose-600",
+    bg: "bg-rose-400",
+  },
+  {
+    key: "strongSell",
+    label: "Strong sell",
+    short: "S. Sell",
+    color: "text-rose-700",
+    bg: "bg-rose-600",
+  },
+];
+
+function AnalystView({
+  currentPrice,
+  currency,
+  targetMeanPrice,
+  targetLowPrice,
+  targetHighPrice,
+  targetMedianPrice,
+  recommendationKey,
+  numberOfAnalystOpinions,
+  strongBuy,
+  buy,
+  hold,
+  sell,
+  strongSell,
+}: {
+  currentPrice: number | null | undefined;
+  currency: string | null | undefined;
+  targetMeanPrice: number | null | undefined;
+  targetLowPrice: number | null | undefined;
+  targetHighPrice: number | null | undefined;
+  targetMedianPrice: number | null | undefined;
+  recommendationKey: string | null | undefined;
+  numberOfAnalystOpinions: number | null | undefined;
+  strongBuy: number | null | undefined;
+  buy: number | null | undefined;
+  hold: number | null | undefined;
+  sell: number | null | undefined;
+  strongSell: number | null | undefined;
+}) {
+  const counts: Record<
+    "strongBuy" | "buy" | "hold" | "sell" | "strongSell",
+    number
+  > = {
+    strongBuy: Number.isFinite(strongBuy as number) ? (strongBuy as number) : 0,
+    buy: Number.isFinite(buy as number) ? (buy as number) : 0,
+    hold: Number.isFinite(hold as number) ? (hold as number) : 0,
+    sell: Number.isFinite(sell as number) ? (sell as number) : 0,
+    strongSell: Number.isFinite(strongSell as number)
+      ? (strongSell as number)
+      : 0,
+  };
+  const totalRatings =
+    counts.strongBuy +
+    counts.buy +
+    counts.hold +
+    counts.sell +
+    counts.strongSell;
+
+  const hasTargets =
+    Number.isFinite(targetMeanPrice as number) ||
+    Number.isFinite(targetLowPrice as number) ||
+    Number.isFinite(targetHighPrice as number);
+  const hasDistribution = totalRatings > 0;
+  const recLabel = formatRecommendationKey(recommendationKey);
+
+  if (!hasTargets && !hasDistribution && !recLabel) return null;
+
+  const upside =
+    Number.isFinite(targetMeanPrice as number) &&
+    Number.isFinite(currentPrice as number) &&
+    (currentPrice as number) > 0
+      ? (((targetMeanPrice as number) - (currentPrice as number)) /
+          (currentPrice as number)) *
+        100
+      : null;
+
+  const fmtTarget = (n: number | null | undefined): string => {
+    if (n === null || n === undefined || !Number.isFinite(n)) return "N/A";
+    if (currency && currency !== "USD") {
+      return `${n.toFixed(2)} ${currency}`;
+    }
+    return fmtPrice(n);
+  };
+
+  const opinionCount = Number.isFinite(numberOfAnalystOpinions as number)
+    ? (numberOfAnalystOpinions as number)
+    : null;
+
+  return (
+    <div
+      className="bg-card border border-border rounded-lg p-5"
+      data-testid="analyst-view"
+    >
+      <div className="flex items-center gap-2 mb-1">
+        <Target className="h-4 w-4 text-muted-foreground" />
+        <h2 className="font-serif text-lg">Analyst view</h2>
+      </div>
+      <p className="text-xs text-muted-foreground mb-4">
+        Wall Street consensus from analyst price targets and ratings — informational only.
+      </p>
+
+      {hasTargets && (
+        <div className="border border-border rounded-md p-4 mb-4" data-testid="analyst-targets">
+          <div className="flex items-baseline justify-between gap-3 flex-wrap">
+            <div>
+              <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
+                Mean price target
+              </div>
+              <div className="text-2xl font-serif font-semibold mt-0.5">
+                {fmtTarget(targetMeanPrice)}
+              </div>
+              {upside !== null && (
+                <div
+                  className={`text-xs mt-1 ${
+                    upside >= 0 ? "text-emerald-700" : "text-rose-700"
+                  }`}
+                >
+                  {upside >= 0 ? "+" : ""}
+                  {upside.toFixed(1)}% vs current price
+                </div>
+              )}
+            </div>
+            <div className="text-right text-xs text-muted-foreground">
+              <div>
+                Low{" "}
+                <span className="text-foreground font-medium">
+                  {fmtTarget(targetLowPrice)}
+                </span>
+              </div>
+              <div>
+                High{" "}
+                <span className="text-foreground font-medium">
+                  {fmtTarget(targetHighPrice)}
+                </span>
+              </div>
+              {Number.isFinite(targetMedianPrice as number) && (
+                <div>
+                  Median{" "}
+                  <span className="text-foreground font-medium">
+                    {fmtTarget(targetMedianPrice)}
+                  </span>
+                </div>
+              )}
+            </div>
+          </div>
+          {Number.isFinite(targetLowPrice as number) &&
+            Number.isFinite(targetHighPrice as number) &&
+            (targetHighPrice as number) > (targetLowPrice as number) && (
+              <TargetRangeBar
+                low={targetLowPrice as number}
+                high={targetHighPrice as number}
+                mean={
+                  Number.isFinite(targetMeanPrice as number)
+                    ? (targetMeanPrice as number)
+                    : null
+                }
+                current={
+                  Number.isFinite(currentPrice as number)
+                    ? (currentPrice as number)
+                    : null
+                }
+                fmt={fmtTarget}
+              />
+            )}
+        </div>
+      )}
+
+      <div className="border border-border rounded-md p-4" data-testid="analyst-ratings">
+        <div className="flex items-center justify-between gap-3 flex-wrap mb-3">
+          <div className="flex items-center gap-2">
+            <Users className="h-4 w-4 text-muted-foreground" />
+            <span className="text-sm font-medium">
+              {hasDistribution
+                ? `${totalRatings} analyst rating${totalRatings === 1 ? "" : "s"}`
+                : "Analyst ratings"}
+            </span>
+          </div>
+          {recLabel && (
+            <span
+              className="inline-flex items-center px-2.5 py-1 text-xs rounded-full border border-border bg-muted/50 text-foreground/80"
+              data-testid="analyst-recommendation-key"
+            >
+              Consensus · {recLabel}
+            </span>
+          )}
+        </div>
+
+        {hasDistribution ? (
+          <>
+            <div
+              className="flex h-2 rounded-full overflow-hidden bg-muted"
+              data-testid="analyst-rating-bar"
+            >
+              {RECOMMENDATION_BUCKETS.map((b) => {
+                const pct = (counts[b.key] / totalRatings) * 100;
+                if (pct <= 0) return null;
+                return (
+                  <div
+                    key={b.key}
+                    className={b.bg}
+                    style={{ width: `${pct}%` }}
+                    title={`${b.label}: ${counts[b.key]}`}
+                  />
+                );
+              })}
+            </div>
+            <div className="grid grid-cols-5 gap-2 mt-3 text-center">
+              {RECOMMENDATION_BUCKETS.map((b) => {
+                const count = counts[b.key];
+                const pct = (count / totalRatings) * 100;
+                return (
+                  <div key={b.key} data-testid={`analyst-bucket-${b.key}`}>
+                    <div
+                      className={`text-[10px] uppercase tracking-wider ${b.color}`}
+                    >
+                      <span className="hidden sm:inline">{b.label}</span>
+                      <span className="sm:hidden">{b.short}</span>
+                    </div>
+                    <div className="text-base font-semibold mt-0.5">{count}</div>
+                    <div className="text-[10px] text-muted-foreground">
+                      {pct.toFixed(0)}%
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            {opinionCount !== null && opinionCount !== totalRatings && (
+              <div className="text-[11px] text-muted-foreground mt-2">
+                Price targets reflect {opinionCount} analyst opinion
+                {opinionCount === 1 ? "" : "s"}.
+              </div>
+            )}
+          </>
+        ) : (
+          <div className="text-sm text-muted-foreground">
+            No rating breakdown available.
+            {opinionCount !== null && (
+              <>
+                {" "}
+                Price targets reflect {opinionCount} analyst opinion
+                {opinionCount === 1 ? "" : "s"}.
+              </>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function TargetRangeBar({
+  low,
+  high,
+  mean,
+  current,
+  fmt,
+}: {
+  low: number;
+  high: number;
+  mean: number | null;
+  current: number | null;
+  fmt: (n: number | null | undefined) => string;
+}) {
+  const span = high - low;
+  const clampPct = (n: number) =>
+    Math.max(0, Math.min(100, ((n - low) / span) * 100));
+  const meanPct = mean !== null ? clampPct(mean) : null;
+  const currentPct = current !== null ? clampPct(current) : null;
+
+  return (
+    <div className="mt-4">
+      <div className="relative h-2 rounded-full bg-muted">
+        <div className="absolute inset-y-0 left-0 right-0 rounded-full bg-gradient-to-r from-rose-200 via-amber-200 to-emerald-200" />
+        {meanPct !== null && (
+          <div
+            className="absolute -top-1 h-4 w-0.5 bg-foreground"
+            style={{ left: `${meanPct}%` }}
+            title={`Mean target ${fmt(mean)}`}
+          />
+        )}
+        {currentPct !== null && (
+          <div
+            className="absolute -top-1 h-4 w-0.5 bg-primary"
+            style={{ left: `${currentPct}%` }}
+            title={`Current price ${fmt(current)}`}
+          />
+        )}
+      </div>
+      <div className="flex justify-between text-[10px] text-muted-foreground mt-1">
+        <span>{fmt(low)}</span>
+        <span>{fmt(high)}</span>
+      </div>
+      <div className="flex gap-3 text-[10px] text-muted-foreground mt-1">
+        {mean !== null && (
+          <span className="inline-flex items-center gap-1">
+            <span className="inline-block h-2 w-0.5 bg-foreground" />
+            Mean target
+          </span>
+        )}
+        {current !== null && (
+          <span className="inline-flex items-center gap-1">
+            <span className="inline-block h-2 w-0.5 bg-primary" />
+            Current price
+          </span>
+        )}
+      </div>
     </div>
   );
 }

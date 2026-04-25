@@ -776,6 +776,54 @@ components:
           type: number
           nullable: true
           description: Approximate revenue growth median for the company's sector, in percent
+        targetMeanPrice:
+          type: number
+          nullable: true
+          description: Consensus analyst mean price target
+        targetLowPrice:
+          type: number
+          nullable: true
+          description: Lowest analyst price target
+        targetHighPrice:
+          type: number
+          nullable: true
+          description: Highest analyst price target
+        targetMedianPrice:
+          type: number
+          nullable: true
+          description: Median analyst price target
+        recommendationKey:
+          type: string
+          nullable: true
+          description: Consensus recommendation key from Yahoo (e.g. "buy", "hold", "underperform")
+        recommendationMean:
+          type: number
+          nullable: true
+          description: Consensus recommendation mean on a 1-5 scale (1 = strong buy, 5 = strong sell)
+        numberOfAnalystOpinions:
+          type: number
+          nullable: true
+          description: Number of analyst opinions feeding the consensus targets
+        recommendationStrongBuy:
+          type: number
+          nullable: true
+          description: Number of analysts with a strong-buy rating in the most recent month
+        recommendationBuy:
+          type: number
+          nullable: true
+          description: Number of analysts with a buy rating in the most recent month
+        recommendationHold:
+          type: number
+          nullable: true
+          description: Number of analysts with a hold rating in the most recent month
+        recommendationSell:
+          type: number
+          nullable: true
+          description: Number of analysts with a sell rating in the most recent month
+        recommendationStrongSell:
+          type: number
+          nullable: true
+          description: Number of analysts with a strong-sell rating in the most recent month
         summary: { type: string, nullable: true }
         website: { type: string, nullable: true }
         asOf: { type: string, format: date-time }
