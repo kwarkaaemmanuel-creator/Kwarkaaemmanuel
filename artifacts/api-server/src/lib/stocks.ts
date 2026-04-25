@@ -82,6 +82,9 @@ export type StockQuoteData = {
   profitMargin: number | null;
   returnOnEquity: number | null;
   debtToEquity: number | null;
+  totalDebt: number | null;
+  ebitda: number | null;
+  debtToEbitda: number | null;
   freeCashflow: number | null;
   fcfYield: number | null;
   summary: string | null;
@@ -135,9 +138,17 @@ export async function fetchQuote(rawTicker: string): Promise<StockQuoteData> {
   const cached = quoteCache.get(ticker);
   if (cached) return cached;
 
-  let summary: Awaited<ReturnType<typeof yahooFinance.quoteSummary>>;
+  type AnyObj = Record<string, unknown> & {
+    price?: Record<string, unknown>;
+    summaryDetail?: Record<string, unknown>;
+    defaultKeyStatistics?: Record<string, unknown>;
+    financialData?: Record<string, unknown>;
+    summaryProfile?: Record<string, unknown>;
+    assetProfile?: Record<string, unknown>;
+  };
+  let summary: AnyObj;
   try {
-    summary = await withRetry(() =>
+    summary = (await withRetry(() =>
       yahooFinance.quoteSummary(ticker, {
         modules: [
           "price",
@@ -148,7 +159,7 @@ export async function fetchQuote(rawTicker: string): Promise<StockQuoteData> {
           "assetProfile",
         ],
       }),
-    );
+    )) as AnyObj;
   } catch (err) {
     const msg = (err as Error)?.message ?? "";
     if (/not found|invalid|no data/i.test(msg)) {
@@ -180,6 +191,12 @@ export async function fetchQuote(rawTicker: string): Promise<StockQuoteData> {
   const fcfYield =
     fcf !== null && marketCap !== null && marketCap > 0
       ? (fcf / marketCap) * 100
+      : null;
+  const totalDebt = num(fin.totalDebt);
+  const ebitda = num(fin.ebitda);
+  const debtToEbitda =
+    totalDebt !== null && ebitda !== null && ebitda > 0
+      ? totalDebt / ebitda
       : null;
 
   const data: StockQuoteData = {
@@ -236,6 +253,9 @@ export async function fetchQuote(rawTicker: string): Promise<StockQuoteData> {
         ? (num(fin.returnOnEquity) as number) * 100
         : null,
     debtToEquity: num(fin.debtToEquity),
+    totalDebt,
+    ebitda,
+    debtToEbitda,
     freeCashflow: fcf,
     fcfYield,
     summary: (profile as { longBusinessSummary?: string }).longBusinessSummary ?? null,
@@ -270,15 +290,16 @@ export async function fetchHistory(rawTicker: string): Promise<StockHistoryData>
   period1.setFullYear(period1.getFullYear() - 1);
   period1.setDate(period1.getDate() - 14);
 
-  let rows: Awaited<ReturnType<typeof yahooFinance.historical>>;
+  type HistRow = { date: Date; close: number | null | undefined };
+  let rows: HistRow[];
   try {
-    rows = await withRetry(() =>
+    rows = (await withRetry(() =>
       yahooFinance.historical(ticker, {
         period1,
         period2,
         interval: "1d",
       }),
-    );
+    )) as unknown as HistRow[];
   } catch (err) {
     const msg = (err as Error)?.message ?? "";
     if (/not found|invalid|no data/i.test(msg)) {

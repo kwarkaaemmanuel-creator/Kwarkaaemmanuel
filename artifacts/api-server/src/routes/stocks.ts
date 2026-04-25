@@ -124,13 +124,14 @@ router.get(
   "/stocks/:ticker/analysis",
   aiRateLimit,
   async (req, res): Promise<void> => {
-    if (!validateTicker(req.params.ticker)) {
+    const tickerParam = String(req.params.ticker ?? "");
+    if (!validateTicker(tickerParam)) {
       res.status(400).json({ error: "Invalid ticker format." });
       return;
     }
     let quote;
     try {
-      quote = await fetchQuote(req.params.ticker);
+      quote = await fetchQuote(tickerParam);
     } catch (err) {
       if (err instanceof TickerNotFoundError) {
         res.status(404).json({ error: err.message });

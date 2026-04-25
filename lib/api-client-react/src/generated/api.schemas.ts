@@ -138,6 +138,9 @@ export interface StockQuote {
   profitMargin?: number | null;
   returnOnEquity?: number | null;
   debtToEquity?: number | null;
+  totalDebt?: number | null;
+  ebitda?: number | null;
+  debtToEbitda?: number | null;
   freeCashflow?: number | null;
   fcfYield?: number | null;
   summary?: string | null;

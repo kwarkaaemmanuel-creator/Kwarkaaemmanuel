@@ -632,6 +632,9 @@ components:
         profitMargin: { type: number, nullable: true }
         returnOnEquity: { type: number, nullable: true }
         debtToEquity: { type: number, nullable: true }
+        totalDebt: { type: number, nullable: true }
+        ebitda: { type: number, nullable: true }
+        debtToEbitda: { type: number, nullable: true }
         freeCashflow: { type: number, nullable: true }
         fcfYield: { type: number, nullable: true }
         summary: { type: string, nullable: true }

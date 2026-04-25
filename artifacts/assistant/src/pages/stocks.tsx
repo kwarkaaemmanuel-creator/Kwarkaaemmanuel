@@ -7,6 +7,8 @@ import {
   useAddWatchlistItem,
   useDeleteWatchlistItem,
   getListWatchlistQueryKey,
+  getGetStockAnalysisQueryKey,
+  type WatchlistItem,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -58,20 +60,60 @@ const fmtRatio = (n: number | null | undefined): string => {
 
 const SUGGESTIONS = ["AAPL", "MSFT", "NVDA", "GOOGL", "TSLA", "AMZN"];
 
+type WatchlistList = WatchlistItem[];
+
 export default function Stocks() {
   const qc = useQueryClient();
   const [ticker, setTicker] = useState<string>("AAPL");
   const [searchInput, setSearchInput] = useState("");
 
   const watchlist = useListWatchlist();
-  const invalidateWatchlist = () => {
-    qc.invalidateQueries({ queryKey: getListWatchlistQueryKey() });
-  };
+  const watchlistKey = getListWatchlistQueryKey();
   const addWatch = useAddWatchlistItem({
-    mutation: { onSuccess: invalidateWatchlist },
+    mutation: {
+      onMutate: async (vars) => {
+        await qc.cancelQueries({ queryKey: watchlistKey });
+        const previous = qc.getQueryData<WatchlistList>(watchlistKey);
+        const ticker = vars.data.ticker.trim().toUpperCase();
+        if (previous && !previous.some((w) => w.ticker === ticker)) {
+          const optimistic: WatchlistItem = {
+            id: -Date.now(),
+            ticker,
+            notes: vars.data.notes ?? null,
+            addedAt: new Date().toISOString(),
+          };
+          qc.setQueryData<WatchlistList>(watchlistKey, [optimistic, ...previous]);
+        }
+        return { previous };
+      },
+      onError: (_err, _vars, ctx) => {
+        if (ctx?.previous) qc.setQueryData(watchlistKey, ctx.previous);
+      },
+      onSettled: () => {
+        qc.invalidateQueries({ queryKey: watchlistKey });
+      },
+    },
   });
   const removeWatch = useDeleteWatchlistItem({
-    mutation: { onSuccess: invalidateWatchlist },
+    mutation: {
+      onMutate: async (vars) => {
+        await qc.cancelQueries({ queryKey: watchlistKey });
+        const previous = qc.getQueryData<WatchlistList>(watchlistKey);
+        if (previous) {
+          qc.setQueryData<WatchlistList>(
+            watchlistKey,
+            previous.filter((w) => w.id !== vars.id),
+          );
+        }
+        return { previous };
+      },
+      onError: (_err, _vars, ctx) => {
+        if (ctx?.previous) qc.setQueryData(watchlistKey, ctx.previous);
+      },
+      onSettled: () => {
+        qc.invalidateQueries({ queryKey: watchlistKey });
+      },
+    },
   });
 
   const submitSearch = (raw: string) => {
@@ -235,7 +277,10 @@ function TickerView({
   const quote = useGetStockQuote(ticker);
   const history = useGetStockHistory(ticker);
   const analysis = useGetStockAnalysis(ticker, {
-    query: { staleTime: 5 * 60 * 1000 },
+    query: {
+      queryKey: getGetStockAnalysisQueryKey(ticker),
+      staleTime: 5 * 60 * 1000,
+    },
   });
 
   if (quote.isLoading) {
@@ -267,7 +312,7 @@ function TickerView({
   const positive = (q.changePercent ?? 0) >= 0;
 
   const chartData = (history.data?.points ?? []).map((p) => ({
-    date: typeof p.date === "string" ? new Date(p.date).getTime() : p.date.getTime(),
+    date: new Date(p.date as unknown as string | number | Date).getTime(),
     close: p.close,
     sma50: p.sma50,
     sma200: p.sma200,
@@ -442,6 +487,7 @@ function TickerView({
           <Metric label="Operating margin" value={fmtPct(q.operatingMargin)} />
           <Metric label="Profit margin" value={fmtPct(q.profitMargin)} />
           <Metric label="Return on equity" value={fmtPct(q.returnOnEquity)} />
+          <Metric label="Debt / EBITDA" value={fmtRatio(q.debtToEbitda)} />
           <Metric label="Debt / equity" value={fmtRatio(q.debtToEquity)} />
           <Metric label="Free cash flow" value={fmtMoney(q.freeCashflow)} />
           <Metric label="FCF yield" value={fmtPct(q.fcfYield)} />
