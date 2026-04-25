@@ -87,10 +87,41 @@ export type StockQuoteData = {
   debtToEbitda: number | null;
   freeCashflow: number | null;
   fcfYield: number | null;
+  nextEarningsDate: Date | null;
+  isEarningsDateEstimate: boolean | null;
+  marketState: string | null;
+  sectorMedianPE: number | null;
+  sectorMedianRevenueGrowth: number | null;
   summary: string | null;
   website: string | null;
   asOf: Date;
 };
+
+const SECTOR_MEDIANS: Record<
+  string,
+  { pe: number; revenueGrowth: number }
+> = {
+  Technology: { pe: 30, revenueGrowth: 10 },
+  "Communication Services": { pe: 20, revenueGrowth: 7 },
+  "Consumer Cyclical": { pe: 22, revenueGrowth: 6 },
+  "Consumer Defensive": { pe: 22, revenueGrowth: 5 },
+  Healthcare: { pe: 25, revenueGrowth: 7 },
+  "Financial Services": { pe: 13, revenueGrowth: 5 },
+  Industrials: { pe: 22, revenueGrowth: 6 },
+  Energy: { pe: 13, revenueGrowth: 3 },
+  "Basic Materials": { pe: 16, revenueGrowth: 4 },
+  "Real Estate": { pe: 30, revenueGrowth: 5 },
+  Utilities: { pe: 18, revenueGrowth: 3 },
+};
+
+function lookupSectorMedians(
+  sector: string | null,
+): { pe: number | null; revenueGrowth: number | null } {
+  if (!sector) return { pe: null, revenueGrowth: null };
+  const entry = SECTOR_MEDIANS[sector];
+  if (!entry) return { pe: null, revenueGrowth: null };
+  return { pe: entry.pe, revenueGrowth: entry.revenueGrowth };
+}
 
 export type StockHistoryPointData = {
   date: Date;
@@ -145,6 +176,7 @@ export async function fetchQuote(rawTicker: string): Promise<StockQuoteData> {
     financialData?: Record<string, unknown>;
     summaryProfile?: Record<string, unknown>;
     assetProfile?: Record<string, unknown>;
+    calendarEvents?: Record<string, unknown>;
   };
   let summary: AnyObj;
   try {
@@ -157,6 +189,7 @@ export async function fetchQuote(rawTicker: string): Promise<StockQuoteData> {
           "financialData",
           "summaryProfile",
           "assetProfile",
+          "calendarEvents",
         ],
       }),
     )) as AnyObj;
@@ -173,6 +206,31 @@ export async function fetchQuote(rawTicker: string): Promise<StockQuoteData> {
   const stats = summary.defaultKeyStatistics ?? {};
   const fin = summary.financialData ?? {};
   const profile = summary.summaryProfile ?? summary.assetProfile ?? {};
+  const calendar = (summary.calendarEvents ?? {}) as {
+    earnings?: {
+      earningsDate?: Date[];
+      isEarningsDateEstimate?: boolean;
+    };
+  };
+
+  const earningsDates = calendar.earnings?.earningsDate ?? [];
+  // Compare against the start of "today" so a same-day earnings date that
+  // arrives as midnight UTC is still treated as upcoming, not missed.
+  const startOfToday = new Date();
+  startOfToday.setHours(0, 0, 0, 0);
+  const earningsCutoff = startOfToday.getTime();
+  const upcomingEarnings = earningsDates
+    .map((d) => (d instanceof Date ? d : new Date(d as unknown as string)))
+    .filter((d) => !Number.isNaN(d.getTime()) && d.getTime() >= earningsCutoff)
+    .sort((a, b) => a.getTime() - b.getTime());
+  const nextEarningsDate = upcomingEarnings[0] ?? null;
+  const isEarningsDateEstimate =
+    nextEarningsDate !== null
+      ? (calendar.earnings?.isEarningsDateEstimate ?? null)
+      : null;
+
+  const sectorName = (profile as { sector?: string }).sector ?? null;
+  const sectorMedians = lookupSectorMedians(sectorName);
 
   const currentPrice =
     num(price.regularMarketPrice) ?? num(fin.currentPrice);
@@ -206,7 +264,7 @@ export async function fetchQuote(rawTicker: string): Promise<StockQuoteData> {
       (price.shortName as string | undefined) ??
       ticker,
     exchange: (price.exchangeName as string | undefined) ?? null,
-    sector: (profile as { sector?: string }).sector ?? null,
+    sector: sectorName,
     industry: (profile as { industry?: string }).industry ?? null,
     currency: (price.currency as string | undefined) ?? null,
     price: currentPrice,
@@ -258,6 +316,11 @@ export async function fetchQuote(rawTicker: string): Promise<StockQuoteData> {
     debtToEbitda,
     freeCashflow: fcf,
     fcfYield,
+    nextEarningsDate,
+    isEarningsDateEstimate,
+    marketState: (price.marketState as string | undefined) ?? null,
+    sectorMedianPE: sectorMedians.pe,
+    sectorMedianRevenueGrowth: sectorMedians.revenueGrowth,
     summary: (profile as { longBusinessSummary?: string }).longBusinessSummary ?? null,
     website: (profile as { website?: string }).website ?? null,
     asOf: new Date(),

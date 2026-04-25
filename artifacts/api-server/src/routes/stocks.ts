@@ -82,7 +82,13 @@ router.get("/stocks/:ticker/quote", async (req, res): Promise<void> => {
   }
   try {
     const data = await fetchQuote(req.params.ticker);
-    res.json({ ...data, asOf: data.asOf.toISOString() });
+    res.json({
+      ...data,
+      asOf: data.asOf.toISOString(),
+      nextEarningsDate: data.nextEarningsDate
+        ? data.nextEarningsDate.toISOString()
+        : null,
+    });
   } catch (err) {
     if (err instanceof TickerNotFoundError) {
       res.status(404).json({ error: err.message });

@@ -376,6 +376,32 @@ export const GetStockQuoteResponse = zod.object({
   debtToEbitda: zod.number().nullish(),
   freeCashflow: zod.number().nullish(),
   fcfYield: zod.number().nullish(),
+  nextEarningsDate: zod.coerce
+    .date()
+    .nullish()
+    .describe("Next scheduled earnings announcement, if known"),
+  isEarningsDateEstimate: zod
+    .boolean()
+    .nullish()
+    .describe(
+      "True when the next earnings date is an analyst estimate rather than confirmed",
+    ),
+  marketState: zod
+    .string()
+    .nullish()
+    .describe(
+      "Trading session state from Yahoo (REGULAR, PRE, POST, CLOSED, PREPRE, POSTPOST)",
+    ),
+  sectorMedianPE: zod
+    .number()
+    .nullish()
+    .describe("Approximate trailing P\/E median for the company's sector"),
+  sectorMedianRevenueGrowth: zod
+    .number()
+    .nullish()
+    .describe(
+      "Approximate revenue growth median for the company's sector, in percent",
+    ),
   summary: zod.string().nullish(),
   website: zod.string().nullish(),
   asOf: zod.coerce.date(),

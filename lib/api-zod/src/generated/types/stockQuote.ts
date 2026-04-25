@@ -41,6 +41,16 @@ export interface StockQuote {
   debtToEbitda?: number | null;
   freeCashflow?: number | null;
   fcfYield?: number | null;
+  /** Next scheduled earnings announcement, if known */
+  nextEarningsDate?: Date | null;
+  /** True when the next earnings date is an analyst estimate rather than confirmed */
+  isEarningsDateEstimate?: boolean | null;
+  /** Trading session state from Yahoo (REGULAR, PRE, POST, CLOSED, PREPRE, POSTPOST) */
+  marketState?: string | null;
+  /** Approximate trailing P/E median for the company's sector */
+  sectorMedianPE?: number | null;
+  /** Approximate revenue growth median for the company's sector, in percent */
+  sectorMedianRevenueGrowth?: number | null;
   summary?: string | null;
   website?: string | null;
   asOf: Date;

@@ -28,9 +28,12 @@ import {
   AlertTriangle,
   ArrowDownRight,
   ArrowUpRight,
+  CalendarClock,
+  Circle,
   Loader2,
   Plus,
   RefreshCw,
+  Scale,
   Search,
   Star,
   Trash2,
@@ -57,6 +60,35 @@ const fmtRatio = (n: number | null | undefined): string => {
   if (n === null || n === undefined || !Number.isFinite(n)) return "N/A";
   return n.toFixed(2);
 };
+
+const MARKET_STATE_LABELS: Record<string, { label: string; tone: string }> = {
+  REGULAR: { label: "Market open", tone: "text-emerald-700 bg-emerald-50 border-emerald-200" },
+  PRE: { label: "Pre-market", tone: "text-sky-700 bg-sky-50 border-sky-200" },
+  PREPRE: { label: "Pre-market", tone: "text-sky-700 bg-sky-50 border-sky-200" },
+  POST: { label: "After-hours", tone: "text-amber-800 bg-amber-50 border-amber-200" },
+  POSTPOST: { label: "After-hours", tone: "text-amber-800 bg-amber-50 border-amber-200" },
+  CLOSED: { label: "Market closed", tone: "text-muted-foreground bg-muted border-border" },
+};
+
+function formatMarketState(state: string | null | undefined): {
+  label: string;
+  tone: string;
+} | null {
+  if (!state) return null;
+  return (
+    MARKET_STATE_LABELS[state] ?? {
+      label: state.charAt(0) + state.slice(1).toLowerCase(),
+      tone: "text-muted-foreground bg-muted border-border",
+    }
+  );
+}
+
+function formatEarningsDate(iso: string | null | undefined): string | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  return format(d, "MMM d, yyyy");
+}
 
 const SUGGESTIONS = ["AAPL", "MSFT", "NVDA", "GOOGL", "TSLA", "AMZN"];
 
@@ -359,6 +391,11 @@ function TickerView({
             </div>
           </div>
         </div>
+        <HeaderBadges
+          marketState={q.marketState}
+          nextEarningsDate={q.nextEarningsDate}
+          isEarningsDateEstimate={q.isEarningsDateEstimate}
+        />
         <div className="mt-4 flex items-center gap-2 flex-wrap">
           <Button
             size="sm"
@@ -465,6 +502,14 @@ function TickerView({
         )}
       </div>
 
+      <SectorComparison
+        sector={q.sector}
+        trailingPE={q.trailingPE}
+        revenueGrowth={q.revenueGrowth}
+        sectorMedianPE={q.sectorMedianPE}
+        sectorMedianRevenueGrowth={q.sectorMedianRevenueGrowth}
+      />
+
       <div className="bg-card border border-border rounded-lg p-5">
         <h2 className="font-serif text-lg mb-3">Key metrics</h2>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-4 gap-y-3">
@@ -561,6 +606,175 @@ function TickerView({
           </div>
         ) : null}
       </div>
+    </div>
+  );
+}
+
+function HeaderBadges({
+  marketState,
+  nextEarningsDate,
+  isEarningsDateEstimate,
+}: {
+  marketState: string | null | undefined;
+  nextEarningsDate: string | null | undefined;
+  isEarningsDateEstimate: boolean | null | undefined;
+}) {
+  const market = formatMarketState(marketState);
+  const earnings = formatEarningsDate(nextEarningsDate);
+  if (!market && !earnings) return null;
+
+  return (
+    <div className="mt-4 flex items-center gap-2 flex-wrap" data-testid="header-badges">
+      {market && (
+        <span
+          className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs rounded-full border ${market.tone}`}
+          data-testid="market-status"
+        >
+          <Circle
+            className={`h-2 w-2 ${
+              marketState === "REGULAR" ? "fill-emerald-500 text-emerald-500" : "fill-current"
+            }`}
+          />
+          {market.label}
+        </span>
+      )}
+      {earnings && (
+        <span
+          className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs rounded-full border border-border bg-muted/50 text-foreground/80"
+          data-testid="next-earnings"
+        >
+          <CalendarClock className="h-3 w-3" />
+          Next earnings · {earnings}
+          {isEarningsDateEstimate ? (
+            <span className="text-muted-foreground italic">(est.)</span>
+          ) : null}
+        </span>
+      )}
+    </div>
+  );
+}
+
+function SectorComparison({
+  sector,
+  trailingPE,
+  revenueGrowth,
+  sectorMedianPE,
+  sectorMedianRevenueGrowth,
+}: {
+  sector: string | null | undefined;
+  trailingPE: number | null | undefined;
+  revenueGrowth: number | null | undefined;
+  sectorMedianPE: number | null | undefined;
+  sectorMedianRevenueGrowth: number | null | undefined;
+}) {
+  const haveAny =
+    (sectorMedianPE !== null && sectorMedianPE !== undefined) ||
+    (sectorMedianRevenueGrowth !== null && sectorMedianRevenueGrowth !== undefined);
+  if (!haveAny) return null;
+
+  return (
+    <div
+      className="bg-card border border-border rounded-lg p-5"
+      data-testid="sector-comparison"
+    >
+      <div className="flex items-center gap-2 mb-1">
+        <Scale className="h-4 w-4 text-muted-foreground" />
+        <h2 className="font-serif text-lg">vs sector</h2>
+      </div>
+      <p className="text-xs text-muted-foreground mb-4">
+        How this company compares against approximate {sector ?? "sector"} medians.
+        Sector benchmarks are reference figures, not live data.
+      </p>
+      <div className="grid sm:grid-cols-2 gap-4">
+        <SectorRow
+          label="Trailing P/E"
+          companyValue={trailingPE}
+          sectorValue={sectorMedianPE}
+          higherIsBetter={false}
+          formatter={fmtRatio}
+          unit=""
+        />
+        <SectorRow
+          label="Revenue growth (YoY)"
+          companyValue={revenueGrowth}
+          sectorValue={sectorMedianRevenueGrowth}
+          higherIsBetter={true}
+          formatter={fmtPct}
+          unit="%"
+        />
+      </div>
+    </div>
+  );
+}
+
+function SectorRow({
+  label,
+  companyValue,
+  sectorValue,
+  higherIsBetter,
+  formatter,
+  unit,
+}: {
+  label: string;
+  companyValue: number | null | undefined;
+  sectorValue: number | null | undefined;
+  higherIsBetter: boolean;
+  formatter: (n: number | null | undefined) => string;
+  unit: string;
+}) {
+  const hasCompany =
+    companyValue !== null && companyValue !== undefined && Number.isFinite(companyValue);
+  const hasSector =
+    sectorValue !== null && sectorValue !== undefined && Number.isFinite(sectorValue);
+
+  let comparison: { text: string; tone: string } | null = null;
+  if (hasCompany && hasSector) {
+    const diff = (companyValue as number) - (sectorValue as number);
+    const pctDiff =
+      Math.abs(sectorValue as number) > 0
+        ? (diff / Math.abs(sectorValue as number)) * 100
+        : 0;
+    const isBetter = higherIsBetter ? diff > 0 : diff < 0;
+    const isClose = Math.abs(pctDiff) < 5;
+    if (isClose) {
+      comparison = {
+        text: "in line with sector",
+        tone: "text-muted-foreground",
+      };
+    } else {
+      const direction = diff > 0 ? "above" : "below";
+      const verdict = isBetter ? "favorable" : "unfavorable";
+      comparison = {
+        text: `${Math.abs(pctDiff).toFixed(0)}% ${direction} sector — ${verdict}`,
+        tone: isBetter ? "text-emerald-700" : "text-rose-700",
+      };
+    }
+  }
+
+  return (
+    <div className="border border-border rounded-md p-3">
+      <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
+        {label}
+      </div>
+      <div className="flex items-baseline justify-between gap-3 mt-1">
+        <div>
+          <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+            This company
+          </div>
+          <div className="text-base font-semibold">{formatter(companyValue)}</div>
+        </div>
+        <div className="text-right">
+          <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+            Sector median
+          </div>
+          <div className="text-base font-medium text-foreground/70">
+            {hasSector ? `~${(sectorValue as number).toFixed(unit === "%" ? 1 : 1)}${unit}` : "N/A"}
+          </div>
+        </div>
+      </div>
+      {comparison && (
+        <div className={`text-xs mt-2 ${comparison.tone}`}>{comparison.text}</div>
+      )}
     </div>
   );
 }
