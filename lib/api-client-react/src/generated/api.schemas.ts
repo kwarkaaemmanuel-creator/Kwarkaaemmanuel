@@ -291,9 +291,23 @@ export interface StockHistoryPoint {
   sma200?: number | null;
 }
 
+export interface AnalystEvent {
+  date: string;
+  /** Research firm publishing the rating change */
+  firm: string;
+  /** Yahoo action code — "up" (upgrade), "down" (downgrade), "init" (initiated coverage), "main" (maintained), "reit" (reiterated) */
+  action: string;
+  /** Prior rating, when available */
+  fromGrade: string | null;
+  /** New rating after the action */
+  toGrade: string | null;
+}
+
 export interface StockHistory {
   ticker: string;
   points: StockHistoryPoint[];
+  /** Analyst upgrade / downgrade / initiation events from Yahoo, sorted oldest first. Empty array when Yahoo has no history. */
+  analystEvents: AnalystEvent[];
   asOf: string;
 }
 

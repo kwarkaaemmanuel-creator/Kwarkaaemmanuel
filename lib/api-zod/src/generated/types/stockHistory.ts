@@ -5,10 +5,13 @@
  * AI Personal Assistant API
  * OpenAPI spec version: 0.1.0
  */
+import type { AnalystEvent } from "./analystEvent";
 import type { StockHistoryPoint } from "./stockHistoryPoint";
 
 export interface StockHistory {
   ticker: string;
   points: StockHistoryPoint[];
+  /** Analyst upgrade / downgrade / initiation events from Yahoo, sorted oldest first. Empty array when Yahoo has no history. */
+  analystEvents: AnalystEvent[];
   asOf: Date;
 }

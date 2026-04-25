@@ -987,13 +987,37 @@ components:
 
     StockHistory:
       type: object
-      required: [ticker, points, asOf]
+      required: [ticker, points, analystEvents, asOf]
       properties:
         ticker: { type: string }
         points:
           type: array
           items: { $ref: "#/components/schemas/StockHistoryPoint" }
+        analystEvents:
+          type: array
+          description: Analyst upgrade / downgrade / initiation events from Yahoo, sorted oldest first. Empty array when Yahoo has no history.
+          items: { $ref: "#/components/schemas/AnalystEvent" }
         asOf: { type: string, format: date-time }
+
+    AnalystEvent:
+      type: object
+      required: [date, firm, action, fromGrade, toGrade]
+      properties:
+        date: { type: string, format: date-time }
+        firm:
+          type: string
+          description: Research firm publishing the rating change
+        action:
+          type: string
+          description: Yahoo action code — "up" (upgrade), "down" (downgrade), "init" (initiated coverage), "main" (maintained), "reit" (reiterated)
+        fromGrade:
+          type: string
+          nullable: true
+          description: Prior rating, when available
+        toGrade:
+          type: string
+          nullable: true
+          description: New rating after the action
 
     StockAnalysis:
       type: object

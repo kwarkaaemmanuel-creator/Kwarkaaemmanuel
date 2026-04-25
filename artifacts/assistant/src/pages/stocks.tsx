@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, type ReactElement } from "react";
 import {
   useGetStockQuote,
   useGetStockHistory,
@@ -25,6 +25,9 @@ import {
   ResponsiveContainer,
   CartesianGrid,
   Legend,
+  ReferenceArea,
+  ReferenceLine,
+  ReferenceDot,
 } from "recharts";
 import {
   AlertTriangle,
@@ -122,6 +125,100 @@ function earningsBadgeLabel(days: number): string {
 }
 
 const SUGGESTIONS = ["AAPL", "MSFT", "NVDA", "GOOGL", "TSLA", "AMZN"];
+
+type AnalystEventInput = {
+  date: string | Date;
+  firm: string;
+  action: string;
+  fromGrade?: string | null;
+  toGrade?: string | null;
+};
+
+type AnalystMarker = {
+  x: number;
+  y: number;
+  tone: "up" | "down";
+  firm: string;
+  action: string;
+  fromGrade: string | null;
+  toGrade: string | null;
+};
+
+function buildAnalystMarkers(
+  events: AnalystEventInput[] | null | undefined,
+  chartData: { date: number; close: number | null }[],
+): AnalystMarker[] {
+  if (!Array.isArray(events) || events.length === 0) return [];
+  if (chartData.length === 0) return [];
+  const markers: AnalystMarker[] = [];
+  for (const e of events) {
+    const action = (e.action ?? "").toLowerCase();
+    let tone: "up" | "down";
+    if (action === "up") tone = "up";
+    else if (action === "down") tone = "down";
+    else continue; // only show explicit upgrades / downgrades
+    const d = e.date instanceof Date ? e.date : new Date(e.date);
+    const ts = d.getTime();
+    if (Number.isNaN(ts)) continue;
+    // Find closest trading day's close so the marker sits on the price line.
+    let nearest = chartData[0];
+    let nearestDelta = Math.abs(nearest.date - ts);
+    for (let i = 1; i < chartData.length; i++) {
+      const delta = Math.abs(chartData[i].date - ts);
+      if (delta < nearestDelta) {
+        nearest = chartData[i];
+        nearestDelta = delta;
+      }
+    }
+    if (nearest.close === null || !Number.isFinite(nearest.close)) continue;
+    markers.push({
+      x: nearest.date,
+      y: nearest.close,
+      tone,
+      firm: e.firm,
+      action,
+      fromGrade: e.fromGrade ?? null,
+      toGrade: e.toGrade ?? null,
+    });
+  }
+  return markers;
+}
+
+function renderAnalystMarker(
+  props: { cx?: number; cy?: number },
+  marker: AnalystMarker,
+): ReactElement<SVGElement> {
+  const cx = props.cx ?? 0;
+  const cy = props.cy ?? 0;
+  const size = 5;
+  const tone = marker.tone;
+  const fill = tone === "up" ? "#059669" : "#e11d48";
+  const points =
+    tone === "up"
+      ? `${cx},${cy - size} ${cx - size},${cy + size} ${cx + size},${cy + size}`
+      : `${cx},${cy + size} ${cx - size},${cy - size} ${cx + size},${cy - size}`;
+  const dateLabel = format(new Date(marker.x), "MMM d, yyyy");
+  const verb = tone === "up" ? "upgrade" : "downgrade";
+  const grades =
+    marker.fromGrade && marker.toGrade
+      ? ` (${marker.fromGrade} → ${marker.toGrade})`
+      : marker.toGrade
+        ? ` (${marker.toGrade})`
+        : "";
+  const tooltip = `${dateLabel}: ${marker.firm} ${verb}${grades}`;
+  return (
+    <g>
+      <polygon
+        points={points}
+        fill={fill}
+        fillOpacity={0.85}
+        stroke="white"
+        strokeWidth={1.25}
+      />
+      <title>{tooltip}</title>
+    </g>
+  );
+}
 
 type WatchlistList = WatchlistItem[];
 
@@ -632,6 +729,26 @@ function TickerView({
     sma200: p.sma200,
   }));
 
+  const targetLow = Number.isFinite(q.targetLowPrice as number)
+    ? (q.targetLowPrice as number)
+    : null;
+  const targetHigh = Number.isFinite(q.targetHighPrice as number)
+    ? (q.targetHighPrice as number)
+    : null;
+  const targetMean = Number.isFinite(q.targetMeanPrice as number)
+    ? (q.targetMeanPrice as number)
+    : null;
+  const hasTargetBand =
+    targetLow !== null && targetHigh !== null && targetHigh > targetLow;
+  const hasTargetMean = targetMean !== null;
+  const hasAnyTargetOverlay = hasTargetBand || hasTargetMean;
+
+  const analystMarkers = buildAnalystMarkers(
+    history.data?.analystEvents,
+    chartData,
+  );
+  const hasAnalystOverlay = hasAnyTargetOverlay || analystMarkers.length > 0;
+
   return (
     <div className="space-y-6">
       <div className="bg-card border border-border rounded-lg p-5">
@@ -710,10 +827,34 @@ function TickerView({
       </div>
 
       <div className="bg-card border border-border rounded-lg p-5">
-        <div className="flex items-center gap-2 mb-3">
+        <div className="flex items-center gap-2 mb-1">
           <TrendingUp className="h-4 w-4 text-muted-foreground" />
-          <h2 className="font-serif text-lg">1-year price · 50/200-day moving averages</h2>
+          <h2 className="font-serif text-lg">
+            1-year price · 50/200-day moving averages
+            {hasAnyTargetOverlay ? " · analyst targets" : ""}
+          </h2>
         </div>
+        {hasAnalystOverlay && (
+          <p
+            className="text-xs text-muted-foreground mb-3"
+            data-testid="analyst-overlay-legend"
+          >
+            {hasAnyTargetOverlay && (
+              <>
+                Shaded band shows the current analyst{" "}
+                {hasTargetBand ? "low-to-high" : "consensus"} price target
+                {hasTargetMean ? "; the dotted line is the mean target" : ""}.{" "}
+              </>
+            )}
+            {analystMarkers.length > 0 && (
+              <>
+                Triangles mark recent analyst upgrades (
+                <span className="text-emerald-700">▲</span>) and downgrades (
+                <span className="text-rose-700">▼</span>).
+              </>
+            )}
+          </p>
+        )}
         {history.isLoading ? (
           <div className="h-[280px] flex items-center justify-center">
             <Loader2 className="h-5 w-5 animate-spin text-primary opacity-50" />
@@ -756,6 +897,39 @@ function TickerView({
                   v === "close" ? "Close" : v === "sma50" ? "50-day SMA" : "200-day SMA"
                 }
               />
+              {hasTargetBand && (
+                <ReferenceArea
+                  y1={targetLow as number}
+                  y2={targetHigh as number}
+                  fill="hsl(var(--primary))"
+                  fillOpacity={0.06}
+                  stroke="hsl(var(--primary))"
+                  strokeOpacity={0.25}
+                  strokeDasharray="2 4"
+                  ifOverflow="extendDomain"
+                  label={{
+                    value: "Analyst target range",
+                    position: "insideTopRight",
+                    fontSize: 10,
+                    fill: "hsl(var(--muted-foreground))",
+                  }}
+                />
+              )}
+              {hasTargetMean && (
+                <ReferenceLine
+                  y={targetMean as number}
+                  stroke="hsl(var(--primary))"
+                  strokeDasharray="6 4"
+                  strokeWidth={1.5}
+                  ifOverflow="extendDomain"
+                  label={{
+                    value: `Mean target ${fmtPrice(targetMean)}`,
+                    position: "insideBottomRight",
+                    fontSize: 10,
+                    fill: "hsl(var(--primary))",
+                  }}
+                />
+              )}
               <Line
                 type="monotone"
                 dataKey="close"
@@ -779,6 +953,18 @@ function TickerView({
                 dot={false}
                 strokeWidth={1.5}
               />
+              {analystMarkers.map((m) => (
+                <ReferenceDot
+                  key={`${m.x}-${m.firm}-${m.action}`}
+                  x={m.x}
+                  y={m.y}
+                  r={5}
+                  ifOverflow="extendDomain"
+                  shape={(props: { cx?: number; cy?: number }) =>
+                    renderAnalystMarker(props, m)
+                  }
+                />
+              ))}
             </LineChart>
           </ResponsiveContainer>
         )}

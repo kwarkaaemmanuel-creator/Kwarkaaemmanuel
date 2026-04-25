@@ -115,6 +115,13 @@ router.get("/stocks/:ticker/history", async (req, res): Promise<void> => {
         sma50: p.sma50,
         sma200: p.sma200,
       })),
+      analystEvents: data.analystEvents.map((e) => ({
+        date: e.date.toISOString(),
+        firm: e.firm,
+        action: e.action,
+        fromGrade: e.fromGrade,
+        toGrade: e.toGrade,
+      })),
     });
   } catch (err) {
     if (err instanceof TickerNotFoundError) {

@@ -661,6 +661,31 @@ export const GetStockHistoryResponse = zod.object({
       sma200: zod.number().nullish(),
     }),
   ),
+  analystEvents: zod
+    .array(
+      zod.object({
+        date: zod.coerce.date(),
+        firm: zod
+          .string()
+          .describe("Research firm publishing the rating change"),
+        action: zod
+          .string()
+          .describe(
+            'Yahoo action code — \"up\" (upgrade), \"down\" (downgrade), \"init\" (initiated coverage), \"main\" (maintained), \"reit\" (reiterated)',
+          ),
+        fromGrade: zod
+          .string()
+          .nullable()
+          .describe("Prior rating, when available"),
+        toGrade: zod
+          .string()
+          .nullable()
+          .describe("New rating after the action"),
+      }),
+    )
+    .describe(
+      "Analyst upgrade \/ downgrade \/ initiation events from Yahoo, sorted oldest first. Empty array when Yahoo has no history.",
+    ),
   asOf: zod.coerce.date(),
 });
 

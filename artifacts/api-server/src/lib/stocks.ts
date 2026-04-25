@@ -129,9 +129,18 @@ export type StockHistoryPointData = {
   sma200: number | null;
 };
 
+export type AnalystEventData = {
+  date: Date;
+  firm: string;
+  action: string;
+  fromGrade: string | null;
+  toGrade: string | null;
+};
+
 export type StockHistoryData = {
   ticker: string;
   points: StockHistoryPointData[];
+  analystEvents: AnalystEventData[];
   asOf: Date;
 };
 
@@ -432,9 +441,89 @@ export async function fetchHistory(rawTicker: string): Promise<StockHistoryData>
     sma200: rollingMean(closes, 200, i),
   }));
 
-  const data: StockHistoryData = { ticker, points, asOf: new Date() };
+  // Fetch analyst upgrade/downgrade history alongside price history.
+  // This is best-effort — if Yahoo doesn't have it, we just return an empty array.
+  const chartStart = points[0]?.date.getTime() ?? period1.getTime();
+  const chartEnd = points[points.length - 1]?.date.getTime() ?? period2.getTime();
+  const analystEvents = await fetchAnalystEvents(ticker, chartStart, chartEnd);
+
+  const data: StockHistoryData = {
+    ticker,
+    points,
+    analystEvents,
+    asOf: new Date(),
+  };
   historyCache.set(ticker, data, HISTORY_TTL_MS);
   return data;
+}
+
+// Yahoo's epochGradeDate is normally a Date, but a numeric epoch can sneak
+// through. Treat values smaller than year-2001-in-ms as seconds-since-epoch
+// rather than milliseconds, so we don't end up plotting events in 1970.
+const EPOCH_MS_THRESHOLD = 1_000_000_000_000;
+function parseEpochGradeDate(raw: unknown): Date | null {
+  if (raw instanceof Date) return raw;
+  if (typeof raw === "number" && Number.isFinite(raw)) {
+    const ms = Math.abs(raw) < EPOCH_MS_THRESHOLD ? raw * 1000 : raw;
+    return new Date(ms);
+  }
+  if (typeof raw === "string" && raw.length > 0) {
+    const asNum = Number(raw);
+    if (Number.isFinite(asNum) && /^\d+$/.test(raw.trim())) {
+      const ms = Math.abs(asNum) < EPOCH_MS_THRESHOLD ? asNum * 1000 : asNum;
+      return new Date(ms);
+    }
+    const d = new Date(raw);
+    return Number.isNaN(d.getTime()) ? null : d;
+  }
+  return null;
+}
+
+async function fetchAnalystEvents(
+  ticker: string,
+  chartStart: number,
+  chartEnd: number,
+): Promise<AnalystEventData[]> {
+  type RawEvent = {
+    epochGradeDate?: Date | string | number;
+    firm?: string;
+    action?: string;
+    fromGrade?: string;
+    toGrade?: string;
+  };
+  type RawHistory = {
+    upgradeDowngradeHistory?: { history?: RawEvent[] };
+  };
+
+  let summary: RawHistory;
+  try {
+    summary = (await yahooFinance.quoteSummary(ticker, {
+      modules: ["upgradeDowngradeHistory"],
+    })) as RawHistory;
+  } catch {
+    return [];
+  }
+
+  const raw = summary.upgradeDowngradeHistory?.history ?? [];
+  const events: AnalystEventData[] = [];
+  for (const r of raw) {
+    const d = parseEpochGradeDate(r.epochGradeDate);
+    if (!d || Number.isNaN(d.getTime())) continue;
+    const ts = d.getTime();
+    if (ts < chartStart || ts > chartEnd) continue;
+    const firm = (r.firm ?? "").trim();
+    const action = (r.action ?? "").trim();
+    if (!firm || !action) continue;
+    events.push({
+      date: d,
+      firm,
+      action,
+      fromGrade: r.fromGrade?.trim() || null,
+      toGrade: r.toGrade?.trim() || null,
+    });
+  }
+  events.sort((a, b) => a.date.getTime() - b.date.getTime());
+  return events;
 }
 
 export const STOCK_DISCLAIMER =

@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from "./analystEvent";
 export * from "./authStatus";
 export * from "./authUser";
 export * from "./changeEmailInput";
