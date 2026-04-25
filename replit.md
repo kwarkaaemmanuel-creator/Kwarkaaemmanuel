@@ -36,6 +36,9 @@ All secrets are managed via Replit Secrets (never stored in source code):
 - Inbox messages are seeded conversation samples; "Send" marks them replied locally (real WhatsApp send/receive needs a paid third-party API).
 - The dashboard summary loads instantly; the AI-generated daily briefing streams in afterward without blocking the page.
 
+## Tests
+- `pnpm test` runs the workspace test suites. Currently the `@workspace/api-server` package has `src/test/per-user-isolation.test.ts` (Node's built-in `node:test` runner via `tsx`, supertest against the Express app). The suite signs up two random throwaway users, seeds a row in every per-user table for User A and one for User B, then asserts that as User B: GETs on tasks, events, transactions, messages, preferences, chat history, and watchlist return only User B's rows; and PATCH/DELETE/POST send-reply/suggest-reply against User A's row IDs return 404 (or no-op for endpoints that always return 204) and leave User A's row intact in the DB. Test users are deleted on cleanup; cascade FKs wipe their per-user rows. The `test` validation command runs `pnpm test`.
+
 ## Migrations
 Drizzle uses `push` (no formal migrations). When a schema change can't be applied with a clean `push` (e.g. adding a NOT NULL column with no default to a non-empty table), put the data migration in `scripts/src/*.ts` and wire it into `scripts/post-merge.sh` to run **before** `pnpm --filter db push`. The script must be idempotent so repeated runs are safe. Example: `scripts/src/migrate-multi-user.ts` adds the users table, seeds the default owner from `APP_PASSWORD`, and backfills `watchlist.user_id`.
 
