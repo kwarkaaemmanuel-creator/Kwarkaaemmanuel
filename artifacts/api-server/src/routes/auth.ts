@@ -6,6 +6,7 @@ import { eq } from "drizzle-orm";
 import {
   clearSessionCookie,
   loadCurrentUser,
+  requireSession,
   setSessionCookie,
 } from "../middlewares/auth";
 import { loginRateLimit } from "../middlewares/rate-limit";
@@ -195,6 +196,127 @@ router.post("/auth/logout", (_req, res): void => {
   clearSessionCookie(res);
   res.json({ authenticated: false });
 });
+
+router.patch(
+  "/auth/me",
+  requireSession,
+  async (req, res, next): Promise<void> => {
+    try {
+      const userId = req.user!.id;
+      const body = req.body;
+      if (!body || typeof body !== "object" || !("displayName" in body)) {
+        res.status(400).json({ error: "displayName is required." });
+        return;
+      }
+      const raw = body.displayName;
+      let displayName: string | null;
+      if (raw === null) {
+        displayName = null;
+      } else if (typeof raw !== "string") {
+        res.status(400).json({ error: "Display name must be a string or null." });
+        return;
+      } else {
+        const trimmed = raw.trim();
+        if (trimmed.length > MAX_DISPLAY_NAME_LEN) {
+          res.status(400).json({ error: "Display name is too long." });
+          return;
+        }
+        displayName = trimmed.length === 0 ? null : trimmed;
+      }
+
+      const updated = await db
+        .update(usersTable)
+        .set({ displayName })
+        .where(eq(usersTable.id, userId))
+        .returning({
+          id: usersTable.id,
+          email: usersTable.email,
+          displayName: usersTable.displayName,
+        });
+      const row = updated[0];
+      if (!row) {
+        res.status(401).json({ error: "Unauthorized: please log in" });
+        return;
+      }
+      res.json(publicUser(row));
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+router.post(
+  "/auth/change-password",
+  loginRateLimit,
+  requireSession,
+  async (req, res, next): Promise<void> => {
+    try {
+      const userId = req.user!.id;
+      const currentPassword = req.body?.currentPassword;
+      const newPassword = req.body?.newPassword;
+
+      if (
+        typeof currentPassword !== "string" ||
+        currentPassword.length === 0 ||
+        currentPassword.length > MAX_PASSWORD_LEN
+      ) {
+        res.status(400).json({ error: "Please enter your current password." });
+        return;
+      }
+      if (
+        typeof newPassword !== "string" ||
+        newPassword.length < MIN_PASSWORD_LEN ||
+        newPassword.length > MAX_PASSWORD_LEN
+      ) {
+        res.status(400).json({
+          error: `New password must be between ${MIN_PASSWORD_LEN} and ${MAX_PASSWORD_LEN} characters.`,
+        });
+        return;
+      }
+
+      const rows = await db
+        .select()
+        .from(usersTable)
+        .where(eq(usersTable.id, userId))
+        .limit(1);
+      const user = rows[0];
+      if (!user) {
+        res.status(401).json({ error: "Unauthorized: please log in" });
+        return;
+      }
+      if (!user.passwordHash) {
+        res.status(400).json({
+          error:
+            "This account does not have a password set. Use Google sign-in or set a password first.",
+        });
+        return;
+      }
+
+      const ok = await bcrypt.compare(currentPassword, user.passwordHash);
+      if (!ok) {
+        res.status(401).json({ error: "Current password is incorrect." });
+        return;
+      }
+
+      const samePassword = await bcrypt.compare(newPassword, user.passwordHash);
+      if (samePassword) {
+        res
+          .status(400)
+          .json({ error: "New password must be different from the current one." });
+        return;
+      }
+
+      const passwordHash = await bcrypt.hash(newPassword, 12);
+      await db
+        .update(usersTable)
+        .set({ passwordHash })
+        .where(eq(usersTable.id, userId));
+      res.status(204).end();
+    } catch (err) {
+      next(err);
+    }
+  },
+);
 
 router.get("/auth/google/start", (req, res, next): void => {
   try {

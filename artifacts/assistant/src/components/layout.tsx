@@ -8,6 +8,7 @@ import {
   TrendingUp,
   Inbox,
   Settings,
+  UserCircle,
   Menu,
   LogOut,
 } from "lucide-react";
@@ -25,6 +26,7 @@ const NAV_ITEMS = [
   { href: "/stocks", label: "Stocks", icon: TrendingUp },
   { href: "/inbox", label: "Inbox", icon: Inbox },
   { href: "/preferences", label: "Preferences", icon: Settings },
+  { href: "/profile", label: "Profile", icon: UserCircle },
 ];
 
 interface LayoutProps {

@@ -8,6 +8,7 @@
 
 export * from "./authStatus";
 export * from "./authUser";
+export * from "./changePasswordInput";
 export * from "./chatMessage";
 export * from "./chatMessageInput";
 export * from "./chatMessageRole";
@@ -36,6 +37,7 @@ export * from "./taskInputPriority";
 export * from "./transaction";
 export * from "./transactionInput";
 export * from "./transactionInputKind";
+export * from "./updateProfileInput";
 export * from "./watchlistInput";
 export * from "./watchlistItem";
 export * from "./watchlistPatchInput";

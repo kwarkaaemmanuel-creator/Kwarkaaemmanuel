@@ -75,6 +75,37 @@ export const LogoutResponse = zod.object({
 });
 
 /**
+ * @summary Update the current user's profile (display name)
+ */
+export const updateProfileBodyDisplayNameMax = 80;
+
+export const UpdateProfileBody = zod.object({
+  displayName: zod.string().max(updateProfileBodyDisplayNameMax).nullable(),
+});
+
+export const UpdateProfileResponse = zod.object({
+  id: zod.number(),
+  email: zod.string(),
+  displayName: zod.string().nullish(),
+});
+
+/**
+ * @summary Change the current user's password
+ */
+export const changePasswordBodyCurrentPasswordMax = 200;
+
+export const changePasswordBodyNewPasswordMin = 8;
+export const changePasswordBodyNewPasswordMax = 200;
+
+export const ChangePasswordBody = zod.object({
+  currentPassword: zod.string().max(changePasswordBodyCurrentPasswordMax),
+  newPassword: zod
+    .string()
+    .min(changePasswordBodyNewPasswordMin)
+    .max(changePasswordBodyNewPasswordMax),
+});
+
+/**
  * @summary Health check
  */
 export const HealthCheckResponse = zod.object({

@@ -16,6 +16,8 @@ import Money from "@/pages/money";
 import Stocks from "@/pages/stocks";
 import Inbox from "@/pages/inbox";
 import Preferences from "@/pages/preferences";
+import Profile from "@/pages/profile";
+import { AuthProvider } from "@/lib/auth-context";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -39,6 +41,7 @@ function Router() {
       <Route path="/stocks" component={Stocks} />
       <Route path="/inbox" component={Inbox} />
       <Route path="/preferences" component={Preferences} />
+      <Route path="/profile" component={Profile} />
       <Route component={NotFound} />
     </Switch>
   );
@@ -99,14 +102,19 @@ function App() {
     );
   }
 
+  const setUser = (user: AuthUser) =>
+    setAuthState({ kind: "authenticated", user });
+
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-          <Layout user={authState.user} onLogout={handleLogout}>
-            <Router />
-          </Layout>
-        </WouterRouter>
+        <AuthProvider value={{ user: authState.user, setUser }}>
+          <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+            <Layout user={authState.user} onLogout={handleLogout}>
+              <Router />
+            </Layout>
+          </WouterRouter>
+        </AuthProvider>
         <Toaster />
       </TooltipProvider>
     </QueryClientProvider>

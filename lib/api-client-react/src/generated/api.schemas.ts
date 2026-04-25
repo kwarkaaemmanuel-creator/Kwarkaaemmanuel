@@ -39,6 +39,21 @@ export interface SignupInput {
   displayName?: string | null;
 }
 
+export interface UpdateProfileInput {
+  /** @maxLength 80 */
+  displayName: string | null;
+}
+
+export interface ChangePasswordInput {
+  /** @maxLength 200 */
+  currentPassword: string;
+  /**
+   * @minLength 8
+   * @maxLength 200
+   */
+  newPassword: string;
+}
+
 export interface ChatMessageInput {
   /** @maxLength 4000 */
   content: string;
