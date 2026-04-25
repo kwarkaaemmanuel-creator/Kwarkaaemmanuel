@@ -33,6 +33,7 @@ import type {
   Preference,
   PreferenceInput,
   ReplyInput,
+  SampleDataCounts,
   SampleDataResult,
   SendChatMessage200,
   SetPasswordInput,
@@ -892,6 +893,81 @@ export const useCompleteWelcome = <
 };
 
 /**
+ * @summary Count how many "Sample:" rows the current user still has across each section. Used by the UI to decide whether to show a "Remove sample data" affordance.
+ */
+export const getGetSampleDataStatusUrl = () => {
+  return `/api/onboarding/sample-data`;
+};
+
+export const getSampleDataStatus = async (
+  options?: RequestInit,
+): Promise<SampleDataCounts> => {
+  return customFetch<SampleDataCounts>(getGetSampleDataStatusUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetSampleDataStatusQueryKey = () => {
+  return [`/api/onboarding/sample-data`] as const;
+};
+
+export const getGetSampleDataStatusQueryOptions = <
+  TData = Awaited<ReturnType<typeof getSampleDataStatus>>,
+  TError = ErrorType<void>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getSampleDataStatus>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetSampleDataStatusQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getSampleDataStatus>>
+  > = ({ signal }) => getSampleDataStatus({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getSampleDataStatus>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetSampleDataStatusQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getSampleDataStatus>>
+>;
+export type GetSampleDataStatusQueryError = ErrorType<void>;
+
+/**
+ * @summary Count how many "Sample:" rows the current user still has across each section. Used by the UI to decide whether to show a "Remove sample data" affordance.
+ */
+
+export function useGetSampleDataStatus<
+  TData = Awaited<ReturnType<typeof getSampleDataStatus>>,
+  TError = ErrorType<void>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getSampleDataStatus>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetSampleDataStatusQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
  * @summary Seed a small set of clearly-labelled sample rows for the current user. Idempotent — repeated calls do not create duplicates.
  */
 export const getLoadSampleDataUrl = () => {
@@ -970,6 +1046,87 @@ export const useLoadSampleData = <
   TContext
 > => {
   return useMutation(getLoadSampleDataMutationOptions(options));
+};
+
+/**
+ * @summary Delete the current user's "Sample:"-prefixed rows (and the seeded "Mashwave Ai" inbox message). Only touches rows owned by the requesting user.
+ */
+export const getRemoveSampleDataUrl = () => {
+  return `/api/onboarding/sample-data`;
+};
+
+export const removeSampleData = async (
+  options?: RequestInit,
+): Promise<SampleDataCounts> => {
+  return customFetch<SampleDataCounts>(getRemoveSampleDataUrl(), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getRemoveSampleDataMutationOptions = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof removeSampleData>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof removeSampleData>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = ["removeSampleData"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof removeSampleData>>,
+    void
+  > = () => {
+    return removeSampleData(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RemoveSampleDataMutationResult = NonNullable<
+  Awaited<ReturnType<typeof removeSampleData>>
+>;
+
+export type RemoveSampleDataMutationError = ErrorType<void>;
+
+/**
+ * @summary Delete the current user's "Sample:"-prefixed rows (and the seeded "Mashwave Ai" inbox message). Only touches rows owned by the requesting user.
+ */
+export const useRemoveSampleData = <
+  TError = ErrorType<void>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof removeSampleData>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof removeSampleData>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getRemoveSampleDataMutationOptions(options));
 };
 
 /**

@@ -4,12 +4,15 @@ import {
   useAddPreference,
   useDeletePreference,
   useLoadSampleData,
+  useGetSampleDataStatus,
+  useRemoveSampleData,
   getGetPreferencesQueryKey,
+  getGetSampleDataStatusQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Plus, Trash2, Sparkles, Loader2 } from "lucide-react";
+import { Plus, Trash2, Sparkles, Loader2, Eraser } from "lucide-react";
 import { FullPageLoader, ErrorState } from "@/components/states";
 import { useAuth } from "@/lib/auth-context";
 import { useToast } from "@/hooks/use-toast";
@@ -19,10 +22,20 @@ export default function Preferences() {
   const { setUser } = useAuth();
   const { toast } = useToast();
   const { data, isLoading, error } = useGetPreferences();
+  const sampleStatus = useGetSampleDataStatus();
   const invalidate = () =>
     qc.invalidateQueries({ queryKey: getGetPreferencesQueryKey() });
+  const invalidateSampleStatus = () =>
+    qc.invalidateQueries({ queryKey: getGetSampleDataStatusQueryKey() });
   const add = useAddPreference({ mutation: { onSuccess: invalidate } });
-  const del = useDeletePreference({ mutation: { onSuccess: invalidate } });
+  const del = useDeletePreference({
+    mutation: {
+      onSuccess: () => {
+        invalidate();
+        invalidateSampleStatus();
+      },
+    },
+  });
   const loadSample = useLoadSampleData({
     mutation: {
       onSuccess: (result) => {
@@ -46,6 +59,47 @@ export default function Preferences() {
       onError: (err) => {
         toast({
           title: "Couldn't load sample data",
+          description: (err as Error).message ?? "Try again in a moment.",
+          variant: "destructive",
+        });
+      },
+    },
+  });
+  const removeSample = useRemoveSampleData({
+    mutation: {
+      onSuccess: (result) => {
+        qc.invalidateQueries();
+        const parts: string[] = [];
+        if (result.tasks)
+          parts.push(`${result.tasks} task${result.tasks === 1 ? "" : "s"}`);
+        if (result.events)
+          parts.push(`${result.events} event${result.events === 1 ? "" : "s"}`);
+        if (result.transactions)
+          parts.push(
+            `${result.transactions} transaction${result.transactions === 1 ? "" : "s"}`,
+          );
+        if (result.messages)
+          parts.push(
+            `${result.messages} message${result.messages === 1 ? "" : "s"}`,
+          );
+        if (result.preferences)
+          parts.push(
+            `${result.preferences} preference${result.preferences === 1 ? "" : "s"}`,
+          );
+        toast({
+          title:
+            result.total > 0
+              ? "Sample data removed"
+              : "No sample data to remove",
+          description:
+            result.total > 0
+              ? `Deleted ${parts.join(", ")}.`
+              : "Your data is already clean.",
+        });
+      },
+      onError: (err) => {
+        toast({
+          title: "Couldn't remove sample data",
           description: (err as Error).message ?? "Try again in a moment.",
           variant: "destructive",
         });
@@ -190,6 +244,37 @@ export default function Preferences() {
               )}
             </Button>
           </div>
+
+          {sampleStatus.data && sampleStatus.data.total > 0 && (
+            <div className="bg-card border border-border rounded-lg p-4 flex items-start gap-4 mt-3">
+              <div className="h-10 w-10 rounded-md bg-muted flex items-center justify-center shrink-0">
+                <Eraser className="h-5 w-5 text-muted-foreground" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="font-medium text-sm">Remove sample data</div>
+                <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
+                  You still have {sampleStatus.data.total}{" "}
+                  <span className="font-medium">Sample:</span>{" "}
+                  {sampleStatus.data.total === 1 ? "row" : "rows"} across the app.
+                  Clear them all in one click whenever you're ready for a clean slate.
+                </p>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => removeSample.mutate()}
+                disabled={removeSample.isPending}
+                data-testid="preferences-remove-sample"
+                className="shrink-0"
+              >
+                {removeSample.isPending ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  "Remove sample data"
+                )}
+              </Button>
+            </div>
+          )}
         </div>
       </div>
     </div>

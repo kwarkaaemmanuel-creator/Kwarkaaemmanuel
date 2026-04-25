@@ -8,11 +8,12 @@ import {
   inboxMessagesTable,
   preferencesTable,
 } from "@workspace/db";
-import { and, eq, like } from "drizzle-orm";
+import { and, eq, like, sql } from "drizzle-orm";
 
 const router: IRouter = Router();
 
 const SAMPLE_PREFIX = "Sample: ";
+const SAMPLE_INBOX_SENDER = "Mashwave Ai";
 
 function publicUserFromRow(user: {
   id: number;
@@ -98,7 +99,7 @@ router.post(
           .where(
             and(
               eq(inboxMessagesTable.userId, userId),
-              eq(inboxMessagesTable.sender, "Mashwave Ai"),
+              eq(inboxMessagesTable.sender, SAMPLE_INBOX_SENDER),
             ),
           ),
         db
@@ -240,6 +241,162 @@ router.post(
       res.json({
         user: publicUserFromRow(updated ?? { ...req.user!, welcomedAt: now }),
         created,
+      });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+async function countSampleData(userId: number) {
+  const [tasks, events, transactions, messages, preferences] = await Promise.all([
+    db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(tasksTable)
+      .where(
+        and(
+          eq(tasksTable.userId, userId),
+          like(tasksTable.title, `${SAMPLE_PREFIX}%`),
+        ),
+      ),
+    db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(eventsTable)
+      .where(
+        and(
+          eq(eventsTable.userId, userId),
+          like(eventsTable.title, `${SAMPLE_PREFIX}%`),
+        ),
+      ),
+    db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(transactionsTable)
+      .where(
+        and(
+          eq(transactionsTable.userId, userId),
+          like(transactionsTable.description, `${SAMPLE_PREFIX}%`),
+        ),
+      ),
+    db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(inboxMessagesTable)
+      .where(
+        and(
+          eq(inboxMessagesTable.userId, userId),
+          eq(inboxMessagesTable.sender, SAMPLE_INBOX_SENDER),
+        ),
+      ),
+    db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(preferencesTable)
+      .where(
+        and(
+          eq(preferencesTable.userId, userId),
+          like(preferencesTable.content, `${SAMPLE_PREFIX}%`),
+        ),
+      ),
+  ]);
+
+  const counts = {
+    tasks: tasks[0]?.n ?? 0,
+    events: events[0]?.n ?? 0,
+    transactions: transactions[0]?.n ?? 0,
+    messages: messages[0]?.n ?? 0,
+    preferences: preferences[0]?.n ?? 0,
+  };
+  return {
+    ...counts,
+    total:
+      counts.tasks +
+      counts.events +
+      counts.transactions +
+      counts.messages +
+      counts.preferences,
+  };
+}
+
+router.get(
+  "/onboarding/sample-data",
+  async (req, res, next): Promise<void> => {
+    try {
+      const counts = await countSampleData(req.user!.id);
+      res.json(counts);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+router.delete(
+  "/onboarding/sample-data",
+  async (req, res, next): Promise<void> => {
+    try {
+      const userId = req.user!.id;
+
+      const [tasks, events, transactions, messages, preferences] =
+        await Promise.all([
+          db
+            .delete(tasksTable)
+            .where(
+              and(
+                eq(tasksTable.userId, userId),
+                like(tasksTable.title, `${SAMPLE_PREFIX}%`),
+              ),
+            )
+            .returning({ id: tasksTable.id }),
+          db
+            .delete(eventsTable)
+            .where(
+              and(
+                eq(eventsTable.userId, userId),
+                like(eventsTable.title, `${SAMPLE_PREFIX}%`),
+              ),
+            )
+            .returning({ id: eventsTable.id }),
+          db
+            .delete(transactionsTable)
+            .where(
+              and(
+                eq(transactionsTable.userId, userId),
+                like(transactionsTable.description, `${SAMPLE_PREFIX}%`),
+              ),
+            )
+            .returning({ id: transactionsTable.id }),
+          db
+            .delete(inboxMessagesTable)
+            .where(
+              and(
+                eq(inboxMessagesTable.userId, userId),
+                eq(inboxMessagesTable.sender, SAMPLE_INBOX_SENDER),
+              ),
+            )
+            .returning({ id: inboxMessagesTable.id }),
+          db
+            .delete(preferencesTable)
+            .where(
+              and(
+                eq(preferencesTable.userId, userId),
+                like(preferencesTable.content, `${SAMPLE_PREFIX}%`),
+              ),
+            )
+            .returning({ id: preferencesTable.id }),
+        ]);
+
+      const removed = {
+        tasks: tasks.length,
+        events: events.length,
+        transactions: transactions.length,
+        messages: messages.length,
+        preferences: preferences.length,
+      };
+      res.json({
+        ...removed,
+        total:
+          removed.tasks +
+          removed.events +
+          removed.transactions +
+          removed.messages +
+          removed.preferences,
       });
     } catch (err) {
       next(err);

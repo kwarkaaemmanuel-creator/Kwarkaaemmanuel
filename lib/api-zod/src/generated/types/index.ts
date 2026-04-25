@@ -28,6 +28,7 @@ export * from "./preference";
 export * from "./preferenceInput";
 export * from "./recommendationTrendRow";
 export * from "./replyInput";
+export * from "./sampleDataCounts";
 export * from "./sampleDataResult";
 export * from "./sampleDataResultCreated";
 export * from "./sendChatMessage200";

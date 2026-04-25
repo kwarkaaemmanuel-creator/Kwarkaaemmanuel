@@ -211,6 +211,22 @@ export const CompleteWelcomeResponse = zod.object({
 });
 
 /**
+ * @summary Count how many "Sample:" rows the current user still has across each section. Used by the UI to decide whether to show a "Remove sample data" affordance.
+ */
+export const GetSampleDataStatusResponse = zod.object({
+  tasks: zod.number(),
+  events: zod.number(),
+  transactions: zod.number(),
+  messages: zod.number(),
+  preferences: zod.number(),
+  total: zod
+    .number()
+    .describe(
+      "Sum of all per-section counts. Zero means the user has no remaining sample rows.",
+    ),
+});
+
+/**
  * @summary Seed a small set of clearly-labelled sample rows for the current user. Idempotent — repeated calls do not create duplicates.
  */
 export const LoadSampleDataResponse = zod.object({
@@ -234,6 +250,22 @@ export const LoadSampleDataResponse = zod.object({
     messages: zod.number(),
     preferences: zod.number(),
   }),
+});
+
+/**
+ * @summary Delete the current user's "Sample:"-prefixed rows (and the seeded "Mashwave Ai" inbox message). Only touches rows owned by the requesting user.
+ */
+export const RemoveSampleDataResponse = zod.object({
+  tasks: zod.number(),
+  events: zod.number(),
+  transactions: zod.number(),
+  messages: zod.number(),
+  preferences: zod.number(),
+  total: zod
+    .number()
+    .describe(
+      "Sum of all per-section counts. Zero means the user has no remaining sample rows.",
+    ),
 });
 
 /**

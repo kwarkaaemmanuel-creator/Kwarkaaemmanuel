@@ -32,6 +32,16 @@ export interface SampleDataResult {
   created: SampleDataResultCreated;
 }
 
+export interface SampleDataCounts {
+  tasks: number;
+  events: number;
+  transactions: number;
+  messages: number;
+  preferences: number;
+  /** Sum of all per-section counts. Zero means the user has no remaining sample rows. */
+  total: number;
+}
+
 export interface AuthStatus {
   authenticated: boolean;
   user?: AuthUser | null;
