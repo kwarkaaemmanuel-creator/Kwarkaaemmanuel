@@ -4,8 +4,55 @@ import {
   tasksTable,
   transactionsTable,
   preferencesTable,
+  inboxMessagesTable,
 } from "@workspace/db";
 import { and, desc, eq, gte } from "drizzle-orm";
+
+/**
+ * Static welcome line returned by the dashboard briefing endpoint when the
+ * signed-in user has no real data yet (no events, tasks, transactions, or
+ * inbox messages). Used in place of an Anthropic call so brand-new accounts
+ * don't burn an AI request just to have the model narrate emptiness.
+ */
+export const EMPTY_BRIEFING_MESSAGE =
+  "Welcome — add your first event, task, or transaction and I'll start tailoring this for you.";
+
+/**
+ * Returns true if the user has at least one row in any of the four tables
+ * the daily briefing actually narrates: events, tasks, transactions, or
+ * inbox messages. Used to short-circuit `/api/dashboard/briefing` for
+ * brand-new accounts so we skip the Anthropic call entirely.
+ *
+ * Implementation note: each query selects a single id with LIMIT 1 so this
+ * stays cheap even for accounts with large tables.
+ */
+export async function hasAnyUserData(userId: number): Promise<boolean> {
+  const [events, tasks, txns, msgs] = await Promise.all([
+    db
+      .select({ id: eventsTable.id })
+      .from(eventsTable)
+      .where(eq(eventsTable.userId, userId))
+      .limit(1),
+    db
+      .select({ id: tasksTable.id })
+      .from(tasksTable)
+      .where(eq(tasksTable.userId, userId))
+      .limit(1),
+    db
+      .select({ id: transactionsTable.id })
+      .from(transactionsTable)
+      .where(eq(transactionsTable.userId, userId))
+      .limit(1),
+    db
+      .select({ id: inboxMessagesTable.id })
+      .from(inboxMessagesTable)
+      .where(eq(inboxMessagesTable.userId, userId))
+      .limit(1),
+  ]);
+  return (
+    events.length > 0 || tasks.length > 0 || txns.length > 0 || msgs.length > 0
+  );
+}
 
 export async function buildAssistantContext(userId: number): Promise<string> {
   const now = new Date();

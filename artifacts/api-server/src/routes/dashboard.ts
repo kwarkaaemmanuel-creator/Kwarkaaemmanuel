@@ -11,7 +11,12 @@ import { and, asc, desc, eq, gte, ne } from "drizzle-orm";
 import { GetDashboardSummaryResponse } from "@workspace/api-zod";
 import { aiRateLimit } from "../middlewares/rate-limit";
 import { generateText } from "../lib/anthropic";
-import { ASSISTANT_SYSTEM, buildAssistantContext } from "../lib/context";
+import {
+  ASSISTANT_SYSTEM,
+  buildAssistantContext,
+  hasAnyUserData,
+  EMPTY_BRIEFING_MESSAGE,
+} from "../lib/context";
 import { fetchEarningsInfo } from "../lib/stocks";
 
 const router: IRouter = Router();
@@ -157,6 +162,21 @@ router.get("/dashboard/summary", async (req, res): Promise<void> => {
 
 router.get("/dashboard/briefing", aiRateLimit, async (req, res): Promise<void> => {
   const userId = req.user!.id;
+
+  // Bypass: brand-new accounts with no data in any of the four tables the
+  // briefing actually narrates (events, tasks, transactions, inbox messages)
+  // get a static welcome line instead of an Anthropic call. Without this,
+  // every fresh dashboard load would burn a paid AI request just to have
+  // the model narrate emptiness. Keep this check above buildAssistantContext
+  // and generateText so we never hit the AI service when there's nothing
+  // meaningful for it to say. If you change which tables the briefing reads
+  // from (in buildAssistantContext), update hasAnyUserData to match so this
+  // bypass stays in sync.
+  if (!(await hasAnyUserData(userId))) {
+    res.json({ briefing: EMPTY_BRIEFING_MESSAGE });
+    return;
+  }
+
   const ctx = await buildAssistantContext(userId);
   let briefing = "";
   try {
