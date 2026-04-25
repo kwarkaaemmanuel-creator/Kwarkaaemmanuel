@@ -178,6 +178,26 @@ async function main(): Promise<void> {
       );
     }
 
+    // Add session_version so we can invalidate other devices' cookies after
+    // a password change. Existing rows default to 0, matching the drizzle
+    // schema default. Idempotent: adds the column only if missing, then
+    // backfills any pre-existing NULLs and enforces NOT NULL.
+    if (!(await columnExists(client, "users", "session_version"))) {
+      await client.query(
+        `ALTER TABLE "users" ADD COLUMN "session_version" integer NOT NULL DEFAULT 0`,
+      );
+    } else {
+      await client.query(
+        `UPDATE "users" SET "session_version" = 0 WHERE "session_version" IS NULL`,
+      );
+      await client.query(
+        `ALTER TABLE "users" ALTER COLUMN "session_version" SET DEFAULT 0`,
+      );
+      await client.query(
+        `ALTER TABLE "users" ALTER COLUMN "session_version" SET NOT NULL`,
+      );
+    }
+
     // 2. Seed default owner from APP_PASSWORD if no users exist.
     const APP_PASSWORD = process.env["APP_PASSWORD"];
     let defaultOwnerId: number | undefined;

@@ -2,7 +2,7 @@ import { Router, type IRouter, type Request } from "express";
 import bcrypt from "bcryptjs";
 import crypto from "node:crypto";
 import { db, usersTable } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import {
   clearSessionCookie,
   loadCurrentUser,
@@ -50,6 +50,7 @@ function publicUser(user: {
   passwordHash: string | null;
   googleSub: string | null;
   welcomedAt: Date | null;
+  sessionVersion?: number;
 }): {
   id: number;
   email: string;
@@ -130,7 +131,7 @@ router.post("/auth/login", loginRateLimit, async (req, res, next): Promise<void>
       res.status(401).json({ error: "Incorrect email or password." });
       return;
     }
-    setSessionCookie(res, user.id);
+    setSessionCookie(res, user.id, user.sessionVersion);
     res.json({ authenticated: true, user: publicUser(user) });
   } catch (err) {
     next(err);
@@ -198,7 +199,7 @@ router.post(
           res.status(500).json({ error: "Could not create account." });
           return;
         }
-        setSessionCookie(res, created.id);
+        setSessionCookie(res, created.id, created.sessionVersion);
         res.status(201).json({ authenticated: true, user: publicUser(created) });
       } catch (err) {
         if (isUniqueViolation(err)) {
@@ -333,10 +334,29 @@ router.post(
       }
 
       const passwordHash = await bcrypt.hash(newPassword, 12);
-      await db
+      // Increment session_version atomically in SQL so two concurrent
+      // password-change requests for the same account can never collide
+      // on the same "next" version.
+      const updated = await db
         .update(usersTable)
-        .set({ passwordHash })
-        .where(eq(usersTable.id, userId));
+        .set({
+          passwordHash,
+          sessionVersion: sql`${usersTable.sessionVersion} + 1`,
+        })
+        .where(eq(usersTable.id, userId))
+        .returning({
+          id: usersTable.id,
+          sessionVersion: usersTable.sessionVersion,
+        });
+      const row = updated[0];
+      if (!row) {
+        res.status(401).json({ error: "Unauthorized: please log in" });
+        return;
+      }
+      // Re-issue the cookie for the current device with the new session
+      // version so this browser stays signed in. Other devices' cookies
+      // still embed the old version and will be rejected on next request.
+      setSessionCookie(res, row.id, row.sessionVersion);
       res.status(204).end();
     } catch (err) {
       next(err);
@@ -699,7 +719,7 @@ router.get(
         return;
       }
 
-      setSessionCookie(res, user.id);
+      setSessionCookie(res, user.id, user.sessionVersion);
       res.redirect(POST_LOGIN_REDIRECT);
     } catch (err) {
       next(err);

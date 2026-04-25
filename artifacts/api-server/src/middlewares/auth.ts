@@ -6,12 +6,17 @@ import { eq } from "drizzle-orm";
 const SESSION_COOKIE = "atlas_sess";
 const SESSION_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
-function readUserIdFromCookie(req: Request): number | null {
-  const raw = req.signedCookies?.[SESSION_COOKIE];
+function parseSessionCookie(
+  raw: unknown,
+): { userId: number; version: number } | null {
   if (typeof raw !== "string") return null;
-  const id = Number(raw);
+  const parts = raw.split(".");
+  if (parts.length !== 2) return null;
+  const id = Number(parts[0]);
+  const version = Number(parts[1]);
   if (!Number.isInteger(id) || id <= 0) return null;
-  return id;
+  if (!Number.isInteger(version) || version < 0) return null;
+  return { userId: id, version };
 }
 
 export async function loadCurrentUser(
@@ -23,9 +28,10 @@ export async function loadCurrentUser(
   passwordHash: string | null;
   googleSub: string | null;
   welcomedAt: Date | null;
+  sessionVersion: number;
 } | null> {
-  const userId = readUserIdFromCookie(req);
-  if (userId === null) return null;
+  const parsed = parseSessionCookie(req.signedCookies?.[SESSION_COOKIE]);
+  if (parsed === null) return null;
   const rows = await db
     .select({
       id: usersTable.id,
@@ -34,11 +40,15 @@ export async function loadCurrentUser(
       passwordHash: usersTable.passwordHash,
       googleSub: usersTable.googleSub,
       welcomedAt: usersTable.welcomedAt,
+      sessionVersion: usersTable.sessionVersion,
     })
     .from(usersTable)
-    .where(eq(usersTable.id, userId))
+    .where(eq(usersTable.id, parsed.userId))
     .limit(1);
-  return rows[0] ?? null;
+  const user = rows[0];
+  if (!user) return null;
+  if (user.sessionVersion !== parsed.version) return null;
+  return user;
 }
 
 export async function requireSession(
@@ -59,8 +69,12 @@ export async function requireSession(
   }
 }
 
-export function setSessionCookie(res: Response, userId: number): void {
-  res.cookie(SESSION_COOKIE, String(userId), {
+export function setSessionCookie(
+  res: Response,
+  userId: number,
+  sessionVersion: number,
+): void {
+  res.cookie(SESSION_COOKIE, `${userId}.${sessionVersion}`, {
     httpOnly: true,
     signed: true,
     secure: process.env["NODE_ENV"] === "production",

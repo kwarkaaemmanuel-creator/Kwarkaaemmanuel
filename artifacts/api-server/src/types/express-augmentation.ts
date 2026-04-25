@@ -8,6 +8,7 @@ declare global {
         passwordHash: string | null;
         googleSub: string | null;
         welcomedAt: Date | null;
+        sessionVersion: number;
       };
     }
   }

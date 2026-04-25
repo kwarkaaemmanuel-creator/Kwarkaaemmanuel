@@ -434,6 +434,73 @@ describe("Per-user data isolation", () => {
     });
   });
 
+  describe("change-password ends other devices' sessions", () => {
+    let device1: ReturnType<typeof request.agent>;
+    let device2: ReturnType<typeof request.agent>;
+    let testEmail: string;
+
+    before(async () => {
+      // Sign up a fresh user on "device 1", then log the same account in
+      // separately on "device 2" so we have two valid session cookies.
+      testEmail = `pw-rotate-${crypto.randomUUID()}@isolation.test`;
+      device1 = request.agent(app);
+      device2 = request.agent(app);
+
+      const signup = await device1
+        .post("/api/auth/signup")
+        .send({ email: testEmail, password: PASSWORD });
+      assert.equal(signup.status, 201);
+
+      const login = await device2
+        .post("/api/auth/login")
+        .send({ email: testEmail, password: PASSWORD });
+      assert.equal(login.status, 200);
+
+      // Sanity: both devices currently authenticated.
+      const a = await device1.get("/api/auth/status");
+      const b = await device2.get("/api/auth/status");
+      assert.equal(a.body.authenticated, true);
+      assert.equal(b.body.authenticated, true);
+    });
+
+    after(async () => {
+      // Remove the test user; cascade deletes any per-user rows.
+      await db.delete(usersTable).where(eq(usersTable.email, testEmail));
+    });
+
+    it("the device that changed the password stays signed in; other devices are forced out", async () => {
+      const newPw = "rotated-pw-67890!";
+      const change = await device1.post("/api/auth/change-password").send({
+        currentPassword: PASSWORD,
+        newPassword: newPw,
+      });
+      assert.equal(change.status, 204);
+
+      // Device 1 (which changed the password) keeps a valid cookie.
+      const stillIn = await device1.get("/api/auth/status");
+      assert.equal(stillIn.status, 200);
+      assert.equal(stillIn.body.authenticated, true);
+
+      // Device 2 (the "other device") still holds its old cookie, but the
+      // server must now reject it because the session version moved.
+      const kickedOut = await device2.get("/api/auth/status");
+      assert.equal(kickedOut.status, 200);
+      assert.equal(
+        kickedOut.body.authenticated,
+        false,
+        "other device's pre-change cookie must no longer authenticate",
+      );
+
+      // Authenticated routes on the kicked device must return 401.
+      const protectedRes = await device2.get("/api/tasks");
+      assert.equal(
+        protectedRes.status,
+        401,
+        "other device must be forced back to login on protected routes",
+      );
+    });
+  });
+
   describe("watchlist", () => {
     let wlA: number;
     let wlB: number;

@@ -19,6 +19,7 @@ export const usersTable = pgTable(
     displayName: text("display_name"),
     googleSub: text("google_sub"),
     welcomedAt: timestamp("welcomed_at", { withTimezone: true }),
+    sessionVersion: integer("session_version").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
